@@ -1,0 +1,27 @@
+@import "../../templates/payment-confirm.wxss";
+.content { padding:18rpx 30rpx calc(60rpx + env(safe-area-inset-bottom)); }
+.content button { min-width:0; padding:0; margin:0; color:inherit; background:transparent; border:0; line-height:1.5; font-weight:500; }
+.content button::after { border:0; }
+.content button.button-hover { opacity:.72; }
+.summary { background:linear-gradient(110deg,#102b72,#214bc1); border-radius:26rpx; color:white; padding:26rpx 32rpx 32rpx; }
+.line { display:flex; justify-content:space-between; align-items:center; min-height:54rpx; }
+.tag { color:#e2eaff; font-size:25rpx; }
+.summary button.identity { border:1rpx solid #8da8ef; padding:7rpx 20rpx; border-radius:40rpx; font-size:24rpx; }
+.summary button.retry { margin-top:12rpx; font-size:26rpx; text-decoration:underline; }
+.title { font-size:45rpx; font-weight:700; padding-top:12rpx; }
+.description { font-size:26rpx; margin-top:6rpx; color:#e2eaff; }
+.section { font-weight:650; font-size:31rpx; padding:36rpx 0 18rpx; }
+.panel { padding:0 28rpx; border:1rpx solid #e0e6f0; border-radius:22rpx; background:white; }
+.panel.empty { padding:46rpx 24rpx; color:#617088; text-align:center; }
+.panel button.row { display:flex; align-items:center; justify-content:space-between; text-align:left; width:100%; min-height:100rpx; font-size:29rpx; }
+.panel .row + .row { border-top:1rpx solid #e7ebf3; }
+.panel .radio { flex:none; box-sizing:border-box; height:32rpx; width:32rpx; border:2rpx solid #c3ccde; border-radius:50%; }
+.panel .radio.checked { border:9rpx solid #214bc1; }
+.panel .name { margin:0 18rpx; flex:1; min-width:0; word-break:break-all; padding:18rpx 0; }
+.panel .meta { margin-left:14rpx; font-size:24rpx; color:#65738d; }
+.panel .highlight { color:#214bc1; margin-left:12rpx; font-size:24rpx; }
+.panel .feature { color:#52617a; font-size:24rpx; margin-top:6rpx; }
+.panel .price { font-weight:700; font-size:34rpx; }
+.panel .arrow { width:13rpx; height:13rpx; margin-right:5rpx; border-top:3rpx solid #7b889d; border-right:3rpx solid #7b889d; transform:rotate(45deg); }
+.content button.buy { display:flex; justify-content:center; align-items:center; width:100%; min-height:92rpx; border-radius:20rpx; background:#214bc1; color:white; font-size:31rpx; font-weight:650; margin-top:24rpx; }
+.content button.buy[disabled] { background:#e3e9f6; color:#50617b; font-size:26rpx; }

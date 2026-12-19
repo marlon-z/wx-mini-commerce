@@ -91,7 +91,7 @@ function screen(def) {
         if (!this.valid(seq)) return
         this.identity=key
         this.setData({...update,role:profile.role,roleText:roles[profile.role],name:profile.name||'',dev:profile.dev,locked:false,gateError:''})
-        if (this.ready) this.ready(first)
+        if (this.ready) this.ready(first,profile)
         if ((first || def.revalidate) && !this.data.editing) return this.refresh(false)
       } catch (e) {
         if (!this.valid(seq)) return

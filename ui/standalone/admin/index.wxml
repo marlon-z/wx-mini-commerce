@@ -1,0 +1,40 @@
+<import src="./studio/state.wxml"/>
+<page-nav title="{{title}}" bind:back="onPageBack"/>
+<template is="gate" data="{{locked,gateError}}"/>
+<view wx:if="{{role}}" class="adm-page {{locked ? 'st-hidden' : ''}}">
+  <template is="state" data="{{loading,error}}"/>
+  <view class="adm-row st-block">
+    <text class="adm-title">{{name || roleText}}</text>
+    <text class="adm-sub">{{dev ? '离线预览 · 只读' : roleText}}</text>
+  </view>
+  <view class="balance" wx:if="{{lifetime}}">
+    <view class="caption">累计净收入</view>
+    <block wx:if="{{lifetime.net}}">
+      <view class="total">{{lifetime.net}}</view>
+      <view class="columns">
+        <view><view class="caption">累计收款</view><text>{{lifetime.gross}}</text></view>
+        <view><view class="caption">累计退款</view><text>{{lifetime.refunds}}</text></view>
+      </view>
+    </block>
+    <view wx:else class="status">{{lifetime.notice || (lifetime.truncated ? '请到财务对账查看累计收支' : '读取中')}}</view>
+  </view>
+  <block wx:if="{{links.length}}">
+    <view class="st-heading adm-sub">常用功能</view>
+    <view class="adm-card st-lines">
+      <button wx:for="{{links}}" wx:key="id" class="adm-reset st-line" size="mini" data-id="{{item.id}}" bindtap="open">
+        <text class="st-name st-grow">{{item.title}}</text>
+        <text class="adm-meta">{{item.hint}}</text><view class="st-arrow"></view>
+      </button>
+    </view>
+  </block>
+  <block wx:if="{{extras.length}}">
+    <view class="st-heading adm-sub">扩展功能</view>
+    <view class="adm-card st-lines">
+      <button wx:for="{{extras}}" wx:key="id" class="adm-reset st-line" size="mini" data-id="{{item.id}}" bindtap="openExtension">
+        <text class="st-name st-grow">{{item.title}}</text><view class="st-arrow"></view>
+      </button>
+    </view>
+  </block>
+  <view wx:if="{{!loading && !error && !links.length && !extras.length}}" class="adm-card adm-sub">当前账号暂无可用功能</view>
+</view>
+<admin-nav wx:if="{{!locked}}" active="home"/>

@@ -1,0 +1,10 @@
+{
+  "navigationBarTitleText": "管理工作台",
+  "enablePullDownRefresh": true,
+  "enableShareAppMessage": false,
+  "enableShareTimeline": false,
+  "usingComponents": {
+    "page-nav": "/components/page-nav/page-nav",
+    "admin-nav": "/admin/components/nav/index"
+  }
+}

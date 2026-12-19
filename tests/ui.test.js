@@ -1,0 +1,288 @@
+'use strict'
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const os=require('node:os')
+const path=require('node:path')
+const {collect,materialize,validate,buildInfo}=require('../tools/client-files')
+
+function assemble(t){
+  const dest=fs.mkdtempSync(path.join(os.tmpdir(),'commerce-ui-'))
+  t.after(()=>fs.rmSync(dest,{recursive:true,force:true}))
+  materialize(dest,collect({standalone:true}))
+  fs.writeFileSync(path.join(dest,buildInfo),"module.exports={build:'1.0.0',kitVersion:'1.0.0'}")
+  validate(dest)
+  return dest
+}
+
+function preview(t,{envVersion='develop',live=false,wx={},scene=1001}={}){
+  const dir=assemble(t)
+  if(live)fs.writeFileSync(path.join(dir,'utils/commerce-target.js'),"module.exports={mode:'live',env:'offline',cloudName:'commerce'}")
+  let app,registered
+  global.App=a=>{app=a}
+  global.Page=p=>{registered=p}
+  let requests=0
+  global.wx={getAccountInfoSync:()=>({miniProgram:{envVersion}}),cloud:{init(){requests++},callFunction(){requests++;throw Error('network blocked')}},hideShareMenu(){},showToast(){},pageScrollTo(){},getEnterOptionsSync:()=>({scene}),...wx}
+  t.after(()=>{delete global.App;delete global.Page;delete global.wx})
+  require(path.join(dir,'app.js'))
+  app.onLaunch({scene})
+  const load=(route,params={})=>{
+    delete require.cache[require.resolve(path.join(dir,route))]
+    registered=null
+    require(path.join(dir,route))
+    assert.ok(registered,route)
+    const page={...registered,data:JSON.parse(JSON.stringify(registered.data)),setData(v,then){Object.assign(this.data,v);if(then)then()}}
+    if(page.onLoad)page.onLoad(params)
+    return page
+  }
+  return {dir,load,requests:()=>requests}
+}
+
+test('standalone screens have routable templates, styles and controllers without a product checkout',t=>{
+  const {dir,load,requests}=preview(t)
+  const cfg=require(path.join(dir,'app.json'))
+  const pages=[...cfg.pages,...cfg.subpackages.flatMap(pkg=>pkg.pages.map(route=>pkg.root+'/'+route))]
+  assert.ok(pages.includes('pages/orders/index')&&pages.includes('admin/commerce/index'))
+  for(const route of pages){
+    for(const ext of ['.js','.json','.wxss','.wxml'])assert.ok(fs.existsSync(path.join(dir,route+ext)),route+ext)
+    load(route)
+  }
+  for(const name of fs.readdirSync(dir,{recursive:true})){
+    if(!/\.(js|wxml|wxss|json)$/.test(name))continue
+    const source=fs.readFileSync(path.join(dir,name),'utf8')
+    assert.doesNotMatch(source,/提词器|跟读|好友体验卡|语音额度|活动中心|teleprompter|adunit-|wx[0-9a-f]{16}/i,name)
+    for(const [,ref] of source.matchAll(/(?:<include src=|<import src=|@import )"([^"]+)"/g)){
+      const file=ref.startsWith('/')?path.join(dir,ref.slice(1)):path.join(dir,path.dirname(name),ref)
+      assert.ok(fs.existsSync(file),name+' → '+ref)
+    }
+  }
+  assert.equal(requests(),0)
+})
+
+test('the preview is read-only, hides private content on exit and never exposes a live operation',async t=>{
+  const {dir,load,requests}=preview(t)
+  const home=load('pages/index/index')
+  await home.onShow()
+  assert.equal(home.data.canManage,true)
+  assert.equal(home.data.devMode,true)
+  assert.equal(home.onShareTimeline,undefined)
+  assert.deepEqual(home.data.cards,[])
+  await home.purchase()
+  const routes=['admin/index','admin/studio/more','admin/studio/team','admin/studio/audit','admin/studio/version']
+  for(const route of routes){
+    const page=load(route)
+    await page.onShow()
+    assert.equal(page.data.locked,false,route+': '+page.data.gateError)
+    assert.equal(page.data.error,'',route)
+    if(route==='admin/index'){
+      assert.deepEqual(page.data.extras,[])
+      assert.ok(page.data.links.every(link=>link.id!=='rights'))
+    }
+    if(route==='admin/studio/version'){
+      page.toggleGuide()
+      assert.ok(page.data.aiOpen&&page.data.aiText)
+    }
+    page.onHide()
+    assert.equal(page.data.locked,true)
+    page.onUnload()
+  }
+  for(const section of ['orders','products','members','refunds']){
+    const page=load('admin/commerce/index',{section})
+    await page.onShow()
+    assert.equal(page.data.shield,false,page.data.error)
+    assert.equal(page.data.section,section)
+    assert.ok(!page.data.error,page.data.error)
+    page.onHide()
+    assert.equal(page.data.shield,true)
+    page.onUnload()
+  }
+  const orders=load('pages/orders/index')
+  await orders.onShow()
+  assert.ok(!orders.data.error,orders.data.error)
+  assert.equal(orders.onShareAppMessage,undefined)
+  orders.onUnload()
+  const api=require(path.join(dir,'admin/api'))
+  await assert.rejects(api.write('staff.assign'),/权限/)
+  const {invoke}=require(path.join(dir,'utils/cloud-target')).target()
+  assert.equal((await invoke('admin',{action:'staff.assign'})).ok,false)
+  assert.ok((await invoke('order',{action:'createOrder'})).error)
+  assert.equal(requests(),0)
+})
+
+test('an unconfigured release cannot enter an offline owner session or override the target by URL',async t=>{
+  const {load,requests}=preview(t,{envVersion:'release'})
+  const spoof={env:'replace',mode:'live',role:'owner'}
+  const home=load('pages/index/index',spoof)
+  await home.onShow()
+  assert.equal(home.data.canManage,false)
+  const admin=load('admin/index',spoof)
+  await admin.onShow()
+  assert.equal(admin.data.locked,true)
+  assert.equal(requests(),0)
+})
+
+test('timeline rendering never requests an identity or private content, even when a host is configured',async t=>{
+  const {load,requests}=preview(t,{live:true,scene:1154})
+  const home=load('pages/index/index')
+  const orders=load('pages/orders/index')
+  await home.onShow()
+  await orders.onShow()
+  assert.equal(orders.data.timelinePreview,true)
+  assert.equal(orders.onShareAppMessage().path,'/pages/index/index')
+  const admin=load('admin/index')
+  await admin.onShow()
+  assert.equal(admin.data.locked,true)
+  assert.equal(requests(),0)
+})
+
+// The actual cloud handlers run against an in-memory store. No network API
+// exists in this fixture. The native cashier is replaced at the wx boundary.
+function connected(t,customize={}){
+  const {instance}=require('../examples/standard')
+  const fixture=instance(customize)
+  const {app,provider,client,callback}=fixture
+  const calls=[],orders=[],prompts=[],navigation=[],copies=[],paid=[],sessions=[],cache=new Map()
+  let actor=client
+  const wx={
+    cloud:{
+      init(config){sessions.push(config)},
+      async callFunction({name,data,config}){
+        assert.equal(name,'commerce')
+        assert.equal(config.env,'offline')
+        const {service,...event}=data
+        calls.push(service+'.'+event.action)
+        const result=await app[service](event,actor)
+        if(event.action==='createOrder')orders.push(result)
+        return {result}
+      }
+    },
+    getDeviceInfo:()=>({platform:'android'}),
+    getStorageSync:key=>cache.get(key)||'',
+    setStorageSync:(key,data)=>cache.set(key,data),
+    removeStorageSync:key=>cache.delete(key),
+    showModal:data=>prompts.push(data),
+    setClipboardData:({data,success})=>{copies.push(data);if(success)success()},
+    navigateTo:({url})=>navigation.push(url),
+    login:({success})=>success({code:'offline-login'}),
+    requestVirtualPayment(options){
+      const {orderId,tradeId}=orders.at(-1)
+      const receipt=provider.accept({...options,orderId,tradeId})
+      paid.push(receipt)
+      app.payment(provider.delivery(receipt),callback).then(r=>r.ErrCode===0?options.success():options.fail({}))
+    }
+  }
+  const ctx=preview(t,{live:true,wx})
+  return {...ctx,...fixture,calls,orders,prompts,navigation,copies,paid,sessions,as:next=>{actor=next}}
+}
+
+test('storefront loads the actual catalog, confirms once, displays the entitlement, then follows a refund',async t=>{
+  const {load,app,client,provider,callback,paid,prompts,copies,calls,sessions}=connected(t)
+  const home=load('pages/index/index')
+  await home.onShow()
+  assert.equal(home.data.canManage,false)
+  assert.equal(home.data.devMode,false)
+  assert.equal(home.data.issue,'')
+  assert.equal(home.data.selected,'month')
+  assert.equal(home.data.active,false)
+  await home.identity()
+  assert.equal(prompts[0].content,client.OPENID)
+  assert.ok(!JSON.stringify(home.data).includes(client.OPENID))
+  prompts[0].success({confirm:true})
+  assert.deepEqual(copies,[client.OPENID])
+  const click=home.purchase()
+  await home.purchase()
+  assert.ok(home.data.paymentDialog)
+  const token=home.data.paymentDialog.token
+  home.onAnswerPayment({currentTarget:{dataset:{token,choice:'confirm'}}})
+  await click
+  assert.equal(calls.filter(x=>x==='order.createOrder').length,1)
+  assert.equal(paid.length,1)
+  assert.equal(home.data.active,true)
+  const history=load('pages/orders/index')
+  await history.onShow()
+  assert.equal(history.data.rows.length,1)
+  assert.equal(history.data.rows[0].orderId,paid[0].orderId)
+  assert.equal(history.onShareAppMessage().path,'/pages/index/index')
+  history.onUnload()
+  await app.payment(provider.refund(paid[0],paid[0].amount),callback)
+  await home.onShow()
+  assert.equal(home.data.active,false)
+  assert.equal(sessions.length,1)
+})
+
+test('leaving the page invalidates the payment confirmation and identity copy',async t=>{
+  const {load,calls,copies,prompts}=connected(t)
+  const home=load('pages/index/index')
+  await home.onShow()
+  await home.identity()
+  const purchase=home.purchase()
+  const token=home.data.paymentDialog.token
+  home.onHide()
+  prompts[0].success({confirm:true})
+  home.onAnswerPayment({currentTarget:{dataset:{token,choice:'confirm'}}})
+  await purchase
+  assert.deepEqual(copies,[])
+  assert.ok(!calls.includes('order.createOrder'))
+})
+
+test('real owner endpoints, scoped menus and roles revalidated upon returning to the console',async t=>{
+  const {load,operator,client,as,calls}=connected(t)
+  as(operator)
+  const home=load('pages/index/index')
+  await home.onShow()
+  assert.equal(home.data.canManage,true)
+  const consolePage=load('admin/index')
+  await consolePage.onShow()
+  assert.equal(calls.filter(x=>x==='admin.profile').length,1)
+  assert.equal(consolePage.data.locked,false,consolePage.data.gateError)
+  assert.ok(!consolePage.data.error,consolePage.data.error)
+  assert.equal(consolePage.data.lifetime.net,'¥0.00')
+  assert.deepEqual(consolePage.data.extras,[])
+  for(const section of ['orders','products','members','rights','refunds']){
+    const page=load('admin/commerce/index',{section})
+    await page.onShow()
+    assert.equal(page.data.shield,false,page.data.error)
+    assert.equal(page.data.section,section)
+    assert.ok(!page.data.error,page.data.error)
+    if(section==='products')assert.equal(page.data.items[0].title,'月卡')
+    page.onHide()
+    page.onUnload()
+  }
+  consolePage.onHide()
+  as(client)
+  await consolePage.onShow()
+  assert.equal(consolePage.data.locked,true)
+  assert.deepEqual(consolePage.data.links,[])
+})
+
+test('extension visibility requires a verified role and a matching local page',async t=>{
+  const extension={id:'reports',version:1,menu:{title:'报表',action:'ext.reports.read'},
+    actions:{'ext.reports.read':{roles:['owner'],write:false,run:()=>({})}}}
+  const {dir,load,as,operator,navigation}=connected(t,{extensions:[extension]})
+  as(operator)
+  const admin=load('admin/index')
+  await admin.onShow()
+  assert.deepEqual(admin.data.extras,[])
+  const local=require(path.join(dir,'admin/application'))
+  local.extensionPage=id=>id==='reports'?'/admin/extensions/reports/index':''
+  admin.onHide()
+  await admin.onShow()
+  assert.deepEqual(admin.data.extras.map(x=>x.id),['reports'])
+  const click=id=>admin.openExtension({currentTarget:{dataset:{id}}})
+  click('other')
+  click('reports')
+  local.extensionPage=()=>'/admin/commerce/index?section=orders'
+  click('reports')
+  admin.onHide()
+  click('reports')
+  assert.deepEqual(navigation,['/admin/extensions/reports/index'])
+})
+
+test('the portal does not expose a channel-disabled product',async t=>{
+  const {load,db}=connected(t)
+  db.data.get('live_commerce_products').get('month').wxEnabled=false
+  const home=load('pages/index/index')
+  await home.onShow()
+  assert.equal(home.data.error,'')
+  assert.deepEqual(home.data.cards,[])
+})

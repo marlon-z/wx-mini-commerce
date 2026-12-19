@@ -1,0 +1,11 @@
+page {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background-color: #f4f6fa;
+  color: #151e32;
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+
+.timeline-page { padding:calc(110rpx + env(safe-area-inset-top)) 42rpx; }
+.timeline-title { font-size:48rpx; font-weight:700; margin-bottom:20rpx; }
+.timeline-guide { color:#52617a; }

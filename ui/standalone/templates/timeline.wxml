@@ -1,0 +1,4 @@
+<view class="timeline-page">
+  <view class="timeline-title">会员中心</view>
+  <view class="timeline-guide">点击「前往小程序」查看会员权益和个人订单。</view>
+</view>
