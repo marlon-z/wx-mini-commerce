@@ -72,7 +72,7 @@ Page(screen({
   },
   checkUpdate(){
     const {update,role}=this.data
-    if(!update?.remote||update.checking||update.active||update.task?.state==='ready')return this.retry()
+    if(!update?.remote||update.checking||update.active||(update.task?.state==='ready'&&update.level==='review'))return this.retry()
     if(role!=='owner'||!api.can('studio.check'))return
     return this.task(async(commit,current)=>{
       const actor=await api.profile()

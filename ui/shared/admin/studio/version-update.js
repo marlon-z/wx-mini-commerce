@@ -49,7 +49,9 @@ function presentUpdate(row,writable) {
     level==='review'?'客户端需审核通过并发布后生效。':
       level==='direct'?'无需重新提交微信审核。':''
   return {
-    level,title:checking?'正在检查新版':titles[level],current,target,checked,notes,reasons,next:checking?'稍后刷新进度，无需重复提交。':next,
+    level,title:checking?'正在检查新版':
+      level==='unknown' && source.localBuild===true && current?'本机构建 '+current:titles[level],
+    current:source.localBuild===true?'':current,target,checked,notes,reasons,next:checking?'稍后刷新进度，无需重复提交。':next,
     remote:source.remote===true,checking,active:!!active,
     task:taskView(task),full,cloudOnly,cancel,
     hasPlan:level==='blocked'||level==='review'||level==='direct'||notes.length>0,

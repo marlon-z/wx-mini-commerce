@@ -131,6 +131,12 @@ function updateActions(access,services,remote=dispatcher) {
     ])
     if (!ctx.commerce) return {...prior,update:null}
     const update=evaluate(ctx,row??ctx.commerce.snapshot,p.kitVersion,row==null,p.envVersion)
+    if (!remote() && !row?.task && !row?.probe && !matches(ctx,row) &&
+        ctx.commerce.channel==='development' && version(ctx.commerce.version) &&
+        digest(ctx.commerce.sha256) && p.kitVersion===ctx.commerce.version) {
+      Object.assign(update,{localBuild:true,current:ctx.commerce.version,
+        reasons:['尚未同步正式发行记录，远程升级未启用。']})
+    }
     if(remote()) {
       update.remote=true
       update.checking=checking(ctx,row)

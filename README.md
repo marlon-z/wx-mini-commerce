@@ -1,6 +1,6 @@
 # 微信小程序通用商业系统
 
-**1.4.0** · 微信虚拟支付、订单、会员或单项授权、交易后台。源码作为私有依赖在构建期装入各个小程序及其云函数，运行时只访问本应用的环境。没有共享收款账户、跨项目用户库或额外在线服务。
+**1.5.0 开发分支** · 微信虚拟支付、订单、会员或单项授权、交易后台。源码作为私有依赖在构建期装入各个小程序及其云函数，运行时只访问本应用的环境。没有共享收款账户、跨项目用户库或额外在线服务。
 
 ## 快速验证
 
@@ -8,15 +8,19 @@
 
 ```sh
 node --test tests/*.test.js
+node examples/standard
 node examples/buyout
+node tools/assemble.js ../commerce-preview
 node tools/release.js digest
 ```
 
 [买断示例](examples/buyout/README.md)展示两个单项商品、签名、发放、退款与重放。所有平台响应由本地传输适配器提供。接真实平台前先完成应用身份验证、正式商品配置和服务端授权。
 
+将新生成的目录导入微信开发者工具即可体验纯净版。默认目录、会员和订单为空，游客只读，不能收款。详见[页面和扩展](ui/README.md)、[独立云函数接入](modules/runtime/README.md)及 [AI 工作指南](SKILL.md)。本分支没有发布稳定版，未授权的项目不应自动安装此分支。
+
 ## 接入一个小程序
 
-1. 以 Git 子模块固定已审核标签对应的提交，记录 [接口版本](contracts/versions.json) 和内容摘要。服务端选择需要的模块静态打包。只把 [client](client/README.md) 和 [admin](admin/README.md) 的小程序代码分别放进主包、管理分包。模拟收银台与真实收银台分开装配。
+1. 以 Git 子模块固定已审核标签对应的提交，记录 [接口版本](contracts/versions.json) 和内容摘要。服务端选择需要的模块静态打包。使用 tools/client-files.js 按目录装配 [client](client/README.md)、[admin](admin/README.md) 和共享界面。模拟收银台与真实收银台分开装配。
 2. 服务端提供可信的应用身份、用户身份、私有数据库映射、商品清单、凭据读取方法和时钟。可使用 [CloudBase 存储适配](adapters/cloudbase/README.md)，每个应用和环境使用独立数据范围。不要把客户端的身份字段当成鉴权结果。
 3. 按 [订单入口](modules/order/README.md) 创建目录、签单、历史查询与中断恢复。新项目采用协议 2 并传入意向 ID、当前报价及商品版本。签单前和事务内都要验证商品。旧协议签单仅对已有历史协议的项目显式开启。
 4. 配置 [权益策略](modules/membership/README.md)。时间会员可直接使用 membership，买断项目参考样例实现按商品授权。定价、文案、权益变更、赠送和活动策略由项目提供。
