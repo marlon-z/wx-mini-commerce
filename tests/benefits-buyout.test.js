@@ -94,3 +94,13 @@ test('an async or malformed policy cannot persist a payment with missing benefit
     assert.deepEqual(shop.grants(), [])
   }
 })
+
+test('a retired catalog entry still has a binding for a delayed payment or reversal', () => {
+  // Simulates keeping a binding when the offer has already been removed.
+  const { makeGrant } = require('../examples/buyout')
+  const previous = [{ id:'atlas', productId:'book_atlas_v1' }]
+  const grant = makeGrant([...previous, { id:'atlas', productId:'book_atlas_v2' }])
+  previous[0].productId = 'modified_after_creation'
+  assert.deepEqual(grant({row:{cardId:'atlas', productId:'book_atlas_v1'}}),{item:'atlas'})
+  assert.equal(grant({row:{cardId:'other', productId:'book_atlas_v1'}}),null)
+})

@@ -1,6 +1,6 @@
 {
   "name": "@marlon-z/wx-mini-commerce",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0",
   "description": "微信小程序交易、会员和售后模块",
   "private": true,
   "license": "UNLICENSED",

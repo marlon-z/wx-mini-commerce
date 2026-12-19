@@ -14,14 +14,23 @@ const books = [
 
 // This application sells individual ebooks. The immutable product binding
 // comes from the order. Later catalog price changes cannot alter a paid sale.
+function makeGrant(bindings) {
+  const items = new Map()
+  for (const { id, productId } of bindings) {
+    if (!id || !productId || (items.has(productId) && items.get(productId) !== id)) {
+      throw Error('INVALID_ITEM_BINDING')
+    }
+    items.set(productId, id)
+  }
+  return ({row}) => row.cardId && items.get(row.productId) === row.cardId ? {item:row.cardId} : null
+}
+
 const buyout = Object.freeze({
   canPurchase({ row, rights }) {
     return !rights?.shelf?.includes(row.cardId)
   },
-  grant({ row }) {
-    if (!books.some(book => book.productId === row.productId && book.id === row.cardId)) return null
-    return { item: row.cardId }
-  },
+  // Keep historical bindings even after products leave the sellable catalog.
+  grant: makeGrant(books),
   recalculate(grants) {
     return { shelf: [...new Set(grants.map(grant => grant.item))].sort() }
   },
@@ -84,4 +93,4 @@ if (require.main === module) run().catch(error => {
   console.error(error.message)
   process.exitCode = 1
 })
-module.exports = { createBookshop, buyout }
+module.exports = { createBookshop, buyout, makeGrant }
