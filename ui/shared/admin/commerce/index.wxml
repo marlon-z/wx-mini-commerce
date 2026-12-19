@@ -1,0 +1,79 @@
+<page-nav title="{{editing ? formTitle : title}}" step="{{editing || detail}}" bind:back="onPageBack" />
+<view class="adm-page" wx:if="{{!shield}}">
+  <block wx:if="{{editing}}">
+    <include src="./editor.wxml"/>
+  </block>
+  <block wx:else>
+    <view class="tabs" wx:if="{{!detail}}">
+      <button wx:for="{{tabs}}" wx:key="key" class="adm-reset tab {{section===item.key?'current':''}}" data-key="{{item.key}}" bindtap="switchTab">{{item.title}}</button>
+    </view>
+    <block wx:if="{{role && !detail}}">
+      <view class="adm-card search" wx:if="{{people || section==='orders'}}">
+        <block wx:if="{{section==='orders' && allowList}}">
+          <include src="./order-period.wxml"/>
+        </block>
+        <view class="line">
+          <input class="adm-input" value="{{q}}" maxlength="100" confirm-type="search" disabled="{{loading}}"
+            placeholder="{{people?'粘贴完整用户 ID':allowList?'单号、流水号或任意片段':'输入完整单号'}}" bindinput="inputQuery" bindconfirm="search"/>
+          <button class="adm-btn" disabled="{{loading}}" bindtap="search">查找</button>
+        </view>
+        <view class="adm-row" wx:if="{{allowList}}">
+          <button class="adm-link" bindtap="toggleMore">{{expanded?'收起筛选':'筛选'}}{{people && hasDate?' · 已选日期':''}}</button>
+          <button class="adm-link" bindtap="reset">重置</button>
+        </view>
+        <block wx:if="{{expanded && allowList}}">
+          <view class="filters">
+            <picker wx:for="{{filters}}" wx:key="name" value="{{item.index}}" range="{{item.labels}}" data-idx="{{index}}" bindchange="filter">
+              <view class="adm-chip {{item.index?'active':''}}">{{item.label}}</view>
+            </picker>
+          </view>
+          <text class="adm-meta">{{people?'选择期间筛选项后，日期按相应的权益或付款时间计算。':'按北京时间筛选下单日期。用户 ID 需完整输入。'}}</text>
+        </block>
+      </view>
+      <view class="adm-card dates" wx:if="{{(expanded && allowList && people) || section==='refunds'}}">
+        <text class="adm-meta">{{people?'会员期间':'到账期间'}} · 北京时间{{hasDate?'':' · 日期不限'}}</text>
+        <view class="line">
+          <picker mode="date" value="{{from}}" end="{{today}}" bindchange="dateChanged" data-name="from"><view class="adm-chip">{{from}}</view></picker>
+          <text class="adm-sub">至</text>
+          <picker mode="date" value="{{to}}" end="{{today}}" bindchange="dateChanged" data-name="to"><view class="adm-chip">{{to}}</view></picker>
+        </view>
+        <block wx:if="{{section==='refunds'}}">
+          <button class="adm-link" bindtap="toggleHours">{{hours?'恢复整日':'细分时间段'}}</button>
+          <view wx:if="{{hours}}" class="line">
+            <picker mode="time" value="{{first}}" bindchange="clockChanged" data-name="first"><view class="adm-chip">起 {{first}}</view></picker>
+            <picker mode="time" value="{{last}}" bindchange="clockChanged" data-name="last"><view class="adm-chip">止 {{last}}</view></picker>
+          </view>
+        </block>
+      </view>
+    </block>
+    <view wx:if="{{error}}" class="adm-error">{{error}}<button class="adm-link" bindtap="retry">重试</button></view>
+    <view class="adm-empty" wx:if="{{loading && !items.length}}">正在读取…</view>
+    <block wx:elif="{{role}}">
+      <view class="adm-card" wx:if="{{analysis.truncated || stats.truncated}}">
+        <view class="adm-title">分批汇总</view>
+        <view class="adm-sub" wx:if="{{building}}">已处理 {{progress}} 条，离开页面后暂停。</view>
+        <view class="adm-meta" wx:else>为保证统计完整，请继续核对剩余记录。每轮最多处理 5 批，可随时暂停。</view>
+        <view class="actions">
+          <button class="adm-btn secondary" wx:if="{{building}}" bindtap="stopBuild">暂停</button>
+          <button class="adm-btn" wx:elif="{{canBuild}}" bindtap="build">继续汇总</button>
+          <view class="adm-meta" wx:else>请联系负责人生成汇总。</view>
+        </view>
+      </view>
+      <include src="./orders.wxml"/>
+      <include src="./members.wxml"/>
+      <include src="./finance.wxml"/>
+      <include src="./products.wxml"/>
+      <view wx:if="{{!queryChanged && !error && !detail && !items.length && !loading && !cursor && !stats.truncated && (people || section==='orders')}}" class="adm-empty">
+        {{allowList||q?'没有匹配的记录，请核对范围或原始编号。':'请先输入完整编号查找'}}
+      </view>
+      <view class="adm-meta" wx:if="{{cursor && !items.length}}">本批暂无匹配记录，仍有后续数据。</view>
+      <view class="adm-row" wx:if="{{cursor || pageNo>1}}">
+        <button class="adm-btn secondary" bindtap="previous" disabled="{{busy||loading||pageNo===1}}">上一页</button>
+        <text class="adm-meta">第 {{pageNo}} 页</text>
+        <button class="adm-btn secondary" bindtap="next" disabled="{{busy||loading||!cursor}}">{{loading?'读取中':'下一页'}}</button>
+      </view>
+    </block>
+  </block>
+</view>
+<admin-nav wx:if="{{role && !shield}}" active="{{memberMode ? 'member' : 'trade'}}"/>
+<view wx:if="{{shield}}" class="adm-shield"></view>

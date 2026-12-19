@@ -1,0 +1,45 @@
+<import src="./state.wxml"/>
+<page-nav title="{{title}}" step="{{step}}" bind:back="onPageBack"/>
+<template is="gate" data="{{locked,gateError}}"/>
+<view wx:if="{{role}}" class="adm-page {{locked ? 'st-hidden' : ''}}">
+  <template is="state" data="{{loading,error}}"/>
+  <view class="adm-card">
+    <view class="st-chip-row st-block">
+      <button wx:for="{{kinds}}" wx:key="id" size="mini" class="adm-chip {{item.id === kind ? 'active' : ''}}" data-id="{{item.id}}" bindtap="setKind">{{item.label}}</button>
+    </view>
+    <block wx:if="{{allowList && (kind==='auto'||kind==='orders')}}">
+      <include src="../commerce/order-period.wxml"/>
+    </block>
+    <view class="st-field">
+      <input class="adm-input" type="text" placeholder="{{allowList && (kind==='auto'||kind==='orders') ? '编号或单号片段，如 1217' : '输入完整编号'}}" maxlength="100" confirm-type="search" value="{{value}}" disabled="{{loading}}" bindinput="change" bindconfirm="run"/>
+      <button wx:if="{{value}}" size="mini" class="adm-link" bindtap="clear">清空</button>
+      <button wx:else size="mini" class="adm-link" bindtap="paste">粘贴</button>
+    </view>
+    <button size="mini" class="adm-btn st-more st-spaced" loading="{{loading}}" bindtap="run" disabled="{{loading}}">查找</button>
+  </view>
+  <view wx:if="{{searched}}" class="adm-card">
+    <view class="adm-row"><text class="adm-title">查找结果</text><text class="adm-meta">{{cursor || pageNo>1 ? '本页 ' : ''}}{{items.length}} 条</text></view>
+    <button wx:for="{{items}}" wx:key="i" class="adm-reset st-line" size="mini" data-i="{{item.i}}" bindtap="open">
+      <view class="st-grow">
+        <view class="st-name">{{item.title}}</view>
+        <view class="adm-meta">{{item.name}} · {{item.subtitle}}</view>
+        <view wx:if="{{item.time}}" class="adm-meta">{{item.time}}</view>
+      </view>
+      <view class="st-arrow"></view>
+    </button>
+    <view wx:if="{{cursor || pageNo>1}}" class="adm-row st-spaced">
+      <button class="adm-btn secondary" size="mini" disabled="{{pageNo===1 || loading}}" bindtap="previous">上一页</button>
+      <text class="adm-meta">第 {{pageNo}} 页</text>
+      <button class="adm-btn secondary" size="mini" disabled="{{!cursor || loading}}" bindtap="next">下一页</button>
+    </view>
+    <view wx:if="{{cursor && !items.length}}" class="adm-meta">本批暂无匹配记录，可继续查下一页。</view>
+    <view wx:if="{{!cursor && !items.length}}" class="adm-empty">
+      <view>未找到可查看的记录</view>
+      <view class="st-spaced adm-meta">{{lastKind === 'members' ? '请对方在本小程序重新复制用户 ID' : '请核对编号和查找类型。付款记录可改用原业务单号查询。'}}</view>
+    </view>
+  </view>
+  <view wx:elif="{{!loading}}" class="adm-meta">
+    <block wx:if="{{allowList && (kind==='auto'||kind==='orders')}}">在所选下单日期内查找业务单号、商户单号、交易号或退款号。留空查全部订单。</block>
+    编号区分大小写，用户 ID 需完整输入。
+  </view>
+</view>

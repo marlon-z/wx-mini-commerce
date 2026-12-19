@@ -1,0 +1,31 @@
+<block wx:if="{{section==='products'}}">
+  <view class="adm-meta st-catalog-note">销售设置仅对本小程序生效，微信后台道具不变。</view>
+  <view class="adm-card" wx:for="{{items}}" wx:key="id">
+    <view class="adm-row"><text class="adm-title">{{item.current.title}} · {{item.current.priceText}}</text><text class="tag {{item.selling?'good':''}}">{{item.selling?'在售':'未开售'}}</text></view>
+    <view class="adm-sub">{{item.current.duration}} · {{item.current.channels}}{{item.current.recommended?' · 推荐':''}}</view>
+    <view class="adm-meta">销售期 · {{item.current.saleWindow}}</view>
+    <view class="note" wx:if="{{item.version!==item.current.version}}">{{item.effective}} 生效 · {{item.title}} {{item.priceText}} · {{item.enabled?'允许销售':'停售'}}</view>
+    <view class="preview" wx:if="{{item.draft}}">
+      <view class="adm-meta">购买页预览 · 草稿 {{item.draft.revision}}</view>
+      <view class="adm-row"><text class="strong">{{item.draft.value.title}} {{item.draft.value.recommended?'· 推荐':''}}</text><text class="strong">{{item.draft.value.priceText}}</text></view>
+      <view class="adm-sub">{{item.draft.value.duration}} · {{item.draft.value.description || item.draft.value.channels}}</view>
+      <view class="adm-meta">{{item.draft.value.enabled?'允许销售':'停售'}} · {{item.draft.value.effective||'发布后立即生效'}}</view>
+    </view>
+    <view class="actions">
+      <button class="adm-link" bindtap="toggleHistory" data-idx="{{index}}" aria-expanded="{{item.details}}">{{item.details?'收起详情':'商品详情'}}</button>
+      <button wx:if="{{canEdit}}" class="adm-btn secondary" bindtap="card" data-idx="{{index}}" data-mode="product">{{item.draft?'编辑草稿':'调整商品'}}</button>
+      <button wx:if="{{item.draft && canPublish}}" class="adm-btn" bindtap="card" data-idx="{{index}}" data-mode="publish">核对并发布</button>
+    </view>
+    <block wx:if="{{item.details}}">
+      <view class="adm-divider"></view>
+      <view class="adm-meta">当前 V{{item.current.version}} · 排序 {{item.current.rank}} · {{item.current.verified?'已核实':'以原道具为准'}}</view>
+      <view wx:if="{{item.current.description}}" class="adm-meta">{{item.current.description}}</view>
+      <view class="adm-code">{{item.current.productId || '暂无平台道具'}}</view>
+      <view class="adm-row" wx:for="{{item.history}}" wx:for-item="previous" wx:for-index="h" wx:key="version">
+        <view class="adm-meta">V{{previous.version}} · {{previous.value.priceText}} · {{previous.when}}</view>
+        <button class="adm-link" wx:if="{{canEdit && previous.version!==item.version}}" bindtap="card" data-idx="{{index}}" data-mode="product" data-history="{{h}}">恢复为草稿</button>
+      </view>
+    </block>
+  </view>
+</block>
+<include src="./products-extra.wxml"/>

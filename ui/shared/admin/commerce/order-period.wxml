@@ -1,0 +1,15 @@
+<view class="lookup-range">
+  <view class="lookup-presets">
+    <button class="adm-reset lookup-choice {{preset===item.n?'chosen':''}}" wx:for="{{periods}}" wx:key="n" size="mini"
+      data-days="{{item.n}}" bindtap="setPeriod" disabled="{{loading || busy}}">{{item.title}}</button>
+  </view>
+  <view wx:if="{{!preset}}" class="lookup-custom">
+    <picker mode="date" disabled="{{loading || busy}}" value="{{from}}" end="{{today}}" data-name="from" bindchange="dateChanged">
+      <view class="adm-input">{{from}}</view>
+    </picker>
+    <text class="adm-meta">至</text>
+    <picker mode="date" disabled="{{loading || busy}}" value="{{to}}" start="{{from}}" end="{{today}}" data-name="to" bindchange="dateChanged">
+      <view class="adm-input">{{to}}</view>
+    </picker>
+  </view>
+</view>

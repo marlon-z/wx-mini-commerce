@@ -1,0 +1,107 @@
+<block wx:if="{{analysis}}">
+  <view class="adm-card" wx:if="{{lifetime}}">
+    <view class="adm-row"><text class="adm-title">累计收支</text><text class="adm-meta">全部日期</text></view>
+    <view class="adm-meta" wx:if="{{lifetime.loading}}">读取中</view>
+    <view class="adm-meta" wx:elif="{{lifetime.notice}}">{{lifetime.notice}}</view>
+    <block wx:elif="{{lifetime.truncated}}">
+      <view class="adm-sub">累计数据未汇总完，已核对 {{buildingLifetime?progress:lifetime.scanned}} 条</view>
+      <view class="actions">
+        <button wx:if="{{buildingLifetime}}" class="adm-btn secondary" bindtap="stopBuild">暂停</button>
+        <button wx:elif="{{lifetime.canBuild}}" class="adm-btn" bindtap="buildLifetime" disabled="{{busy||loading}}">继续汇总累计收支</button>
+        <text wx:else class="adm-meta">请联系负责人汇总。</text>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="metrics">
+        <view><text>累计收款</text><text class="income">{{lifetime.gross}}</text></view>
+        <view><text>累计退款</text><text class="returned">{{lifetime.refunds}}</text></view>
+        <view><text>累计盈利</text><text class="profit">{{lifetime.net}}</text></view>
+      </view>
+      <view class="adm-meta">未扣手续费等成本 · 截至 {{lifetime.when}}</view>
+    </block>
+  </view>
+  <view class="adm-card" wx:if="{{!analysis.truncated && type!=='unknown'}}">
+    <view class="adm-row"><text class="adm-title">期间收支</text><text class="adm-meta">截至 {{analysis.when}}</text></view>
+    <view class="metrics">
+      <view><text>收款</text><text class="income">{{analysis.grossText}}</text></view>
+      <view><text>退款</text><text class="returned">{{analysis.refundText}}</text></view>
+      <view><text>期间净收</text><text class="profit">{{analysis.netText}}</text></view>
+    </view>
+    <view class="adm-sub">{{analysis.payers}} 人付款 · {{analysis.charges}} 笔收款 · {{analysis.returns}} 笔退款</view>
+    <view class="adm-meta">期间新单 {{analysis.orders}} 张 · 签发 {{analysis.attempts}} 次</view>
+    <view class="adm-meta">同期已付 {{analysis.converted}} 张 · 转化 {{analysis.conversion===null?'暂无样本':analysis.conversion+'%'}}</view>
+
+    <view wx:if="{{analysis.conflicts}}" class="note">{{analysis.conflicts}} 笔交易待核实，未重复计入。</view>
+    <view class="actions">
+      <button class="adm-chip {{group===item.key?'active':''}}" wx:for="{{reportTabs}}" wx:key="key" bindtap="reportGroup" data-key="{{item.key}}">{{item.title}}</button>
+    </view>
+    <view class="adm-meta" wx:if="{{!analysis[group].length}}">暂无可汇总的收支</view>
+    <view class="row-entry" wx:for="{{analysis[group]}}" wx:key="label">
+      <view class="adm-row"><text class="strong">{{item.label}}</text><text class="strong profit">{{item.netText}}</text></view>
+      <view class="adm-meta">收 <text class="income">{{item.grossText}}</text> · 退 <text class="returned">{{item.refundText}}</text></view>
+    </view>
+    <view class="actions">
+      <button class="adm-btn secondary" wx:if="{{canExport && items.length && analysis.total<=500}}" bindtap="action" data-mode="export">{{exportCaption}}</button>
+      <button class="adm-btn" wx:if="{{canImport}}" bindtap="importBill" disabled="{{busy}}">导入账单</button>
+    </view>
+    <view class="note" wx:if="{{analysis.total>500 && canExport}}">当前明细超过 500 条，点「细分时间段」分次导出。</view>
+    <view class="adm-meta" wx:if="{{canImport}}">请导入与所选日期、时间段一致的完整人民币收支 CSV。单次限 31 天、500 行，核对不改交易。</view>
+  </view>
+  <view class="adm-card" wx:if="{{type!=='unknown' && (analysis.reservations.length || analysis.olderCases)}}">
+    <view class="adm-title">退款登记 · 待平台结果</view>
+    <view class="adm-meta">未计入退款额，不限所选日期{{analysis.olderCases?' · 仍有较早登记':''}}</view>
+    <button wx:for="{{analysis.reservations}}" wx:key="id" class="adm-reset full row-entry" data-id="{{item.orderId}}" data-trade="{{item.tradeId}}" bindtap="openOrder">
+      <view class="adm-row"><text class="strong">{{item.amount}}</text><text class="adm-meta">{{item.when}}</text></view>
+      <view class="adm-code">{{item.tradeId}}</view>
+    </button>
+    <button wx:if="{{analysis.olderCases}}" class="adm-link" disabled="{{busy}}" bindtap="moreCases">查看更早登记</button>
+  </view>
+  <view class="adm-card" wx:if="{{invoice}}">
+    <view class="adm-row"><text class="adm-title">账单核对</text><text class="tag">{{invoice.completed?'已核对':invoice.duplicate?'结果有变化':'预览'}}</text></view>
+    <view class="adm-sub">{{invoice.count}} 行 · 去重 {{invoice.omitted}} 行 · {{invoice.total}} 项差异</view>
+    <view class="adm-meta" wx:for="{{invoice.mapping}}" wx:key="*this">{{item}}</view>
+    <view class="note" wx:if="{{invoice.assumed}}">文件没有币种列，请核实全部为人民币。</view>
+    <view class="adm-sub">收 <text class="income">{{invoice.actual}}</text> · 退 <text class="returned">{{invoice.returned}}</text></view>
+    <view class="adm-sub">结算 {{invoice.settled}} · 手续费 {{invoice.fee}}</view>
+    <view class="adm-meta">结算待核 {{invoice.totals.unsettled}} 笔 · 未列手续费 {{invoice.totals.unknownFee}} 笔</view>
+    <view id="bill-differences" class="adm-divider"></view>
+    <view class="adm-row">
+      <text class="strong">{{invoice.total?'差异明细':'本次未发现差异'}}</text>
+      <text class="adm-meta" wx:if="{{invoice.pages>1}}">{{invoice.page}} / {{invoice.pages}} 页</text>
+    </view>
+    <view class="row-entry" wx:for="{{invoice.differences}}" wx:key="key">
+      <view class="adm-sub">{{item.desc}}</view>
+      <view class="adm-meta">{{item.line?'账单第 '+item.line+' 笔 · ':''}}凭据 {{item.ref}}</view>
+      <button wx:if="{{item.orderId}}" data-id="{{item.orderId}}" bindtap="openOrder" class="adm-link">{{item.orderId}}</button>
+    </view>
+    <view class="actions" wx:if="{{invoice.summaryOnly && invoice.pages>1}}">
+      <button class="adm-chip" bindtap="differencePage" data-step="-1" disabled="{{busy || invoice.page<=1}}">上一页</button>
+      <button class="adm-chip" bindtap="differencePage" data-step="1" disabled="{{busy || invoice.page>=invoice.pages}}">下一页</button>
+    </view>
+    <view class="adm-meta" wx:if="{{invoice.summaryOnly}}">只保留核对摘要，离开后可重新导入原账单查看差异。</view>
+    <view class="adm-meta" wx:else>对账服务版本不匹配，请更新后再核对。</view>
+    <button wx:if="{{invoice.summaryOnly && !invoice.completed}}" class="adm-btn full" bindtap="action" data-mode="bill" disabled="{{busy}}">确认核对结果</button>
+  </view>
+  <view class="actions">
+    <button class="adm-chip {{type==='all'?'active':''}}" bindtap="reportType" data-type="all">全部</button>
+    <button class="adm-chip {{type==='paid'?'active':''}}" bindtap="reportType" data-type="paid">收款</button>
+    <button class="adm-chip {{type==='refund'?'active':''}}" bindtap="reportType" data-type="refund">退款</button>
+    <button class="adm-chip {{type==='unknown'?'active':''}}" bindtap="reportType" data-type="unknown" wx:if="{{analysis.unknownCount>0}}">待处理 {{analysis.unknownCount}} 笔</button>
+  </view>
+  <view class="adm-empty" wx:if="{{!analysis.truncated && !items.length}}">暂无对应明细</view>
+  <button wx:for="{{items}}" wx:key="id" class="adm-reset adm-card entry" data-id="{{item.orderId}}" data-trade="{{item.tradeId}}" bindtap="openOrder">
+    <view class="adm-row">
+      <text class="strong">{{item.title}} · {{item.channelName}}</text>
+      <text wx:if="{{item.kind==='result'}}" class="adm-sub">订单 {{item.amountText}}</text>
+      <text wx:else class="{{item.kind==='paid'?'income':'returned'}}">{{item.kind==='paid'?'+':'-'}}{{item.amountText}}</text>
+    </view>
+    <view class="adm-row">
+      <view class="grow">
+        <view wx:if="{{item.bookingAt || item.at}}" class="adm-meta">{{item.when}}<text wx:if="{{item.manual}}" class="manual-tag">手动入账</text></view>
+        <view wx:if="{{type==='unknown' && item.refundId}}" class="adm-meta">退款单 {{item.refundId}}</view>
+        <view class="adm-code">{{item.tradeId}}</view>
+      </view>
+      <text wx:if="{{type==='unknown'}}" class="adm-link">{{canResolve?'去处理':'查看订单'}}</text>
+    </view>
+  </button>
+</block>

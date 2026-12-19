@@ -1,0 +1,104 @@
+<block wx:if="{{section==='orders'}}">
+  <block wx:if="{{detail && order}}">
+    <view class="adm-card">
+      <view class="adm-row">
+        <text class="adm-title">{{order.title}} · {{order.priceText}}</text>
+        <text class="tag {{order.pending?'attention':'good'}}">{{order.statusText}}</text>
+      </view>
+      <view class="adm-row"><text class="adm-code grow">{{order.id}}</text><button class="adm-link" bindtap="copy" data-field="orderId">复制单号</button></view>
+      <view class="metrics">
+        <view><text>{{order.manualResult?'平台收款':'收款'}}</text><text class="income">{{order.grossText}}</text></view>
+        <view><text>退款</text><text class="returned">{{order.refundText}}</text></view>
+        <view><text>盈利</text><text class="profit">{{order.netText}}</text></view>
+      </view>
+      <view class="adm-meta">盈利按收款扣除退款计算，未扣手续费等成本。</view>
+      <view class="adm-sub">{{order.trades.length}} 次签发 · {{order.paidCount}} 笔付款{{order.flags?' · '+order.flags:''}}</view>
+      <view class="adm-meta">下单 {{order.at}} · {{order.user}}</view>
+      <view class="adm-meta">客户端成功报告 · {{order.submitted?'收到':'未记录'}}</view>
+      <view class="adm-sub" wx:if="{{order.closeReason}}">关闭原因 · {{order.closeReason}}</view>
+      <view class="note" wx:if="{{order.review}}">{{order.review}}</view>
+      <view class="adm-meta" wx:if="{{order.nextCheckAt}}">下次复查 · {{order.next}}</view>
+      <view class="adm-meta" wx:if="{{order.watchUntil}}">迟付观察至 {{order.watch}}</view>
+      <view class="adm-row">
+        <button class="adm-link" bindtap="copy" data-field="reply">复制答复</button>
+        <button class="adm-link" wx:if="{{showMembers}}" bindtap="openMember" data-id="{{order.id}}">查看会员</button>
+        <button class="adm-link" wx:if="{{role==='owner'}}" bindtap="copy" data-field="openid">复制用户 ID</button>
+      </view>
+    </view>
+    <view class="heading">付款明细</view>
+    <view class="adm-card {{item.focus?'focus':''}}" wx:for="{{order.trades}}" wx:key="tradeId">
+      <button class="adm-reset full adm-row" bindtap="expandTrade" data-idx="{{index}}">
+        <text class="strong">第 {{index+1}} 次 · {{item.grant}}</text>
+        <text class="adm-link">{{item.expanded?'收起':'展开'}}</text>
+      </button>
+      <view class="adm-meta">{{item.channelName}} · 实收 <text class="{{item.payment?'income':''}}">{{item.amount}}</text></view>
+      <block wx:if="{{item.expanded}}">
+        <view wx:if="{{item.taskText}}" class="adm-meta">{{item.taskText}}</view>
+        <view wx:if="{{item.resultText}}" class="adm-sub">核对结果 · {{item.resultText}}</view>
+        <view wx:if="{{item.bookingTime}}" class="adm-meta">{{item.bookingTime}}<text class="manual-tag">手动入账</text></view>
+        <view wx:for="{{item.gaps}}" wx:for-item="gap" wx:for-index="gapIndex" wx:key="key" class="gap-card">
+          <view class="adm-row">
+            <text class="strong">{{gap.title}}　{{gap.amountText}}</text>
+            <button wx:if="{{canResolve && gap.canHandle}}" class="adm-link" disabled="{{busy||loading}}" data-idx="{{index}}" data-key="{{gap.key}}" data-mode="outcome" bindtap="action">去处理</button>
+            <text wx:elif="{{!canResolve}}" class="adm-meta">请联系负责人处理</text>
+          </view>
+          <view class="adm-code" wx:if="{{gap.id && item.gaps.length>1}}">{{gap.id}}</view>
+        </view>
+        <view class="adm-divider"></view>
+        <view class="adm-meta">商户单号 · {{item.issued}}</view>
+        <button class="adm-reset code" bindtap="copy" data-field="tradeId" data-trade="{{item.tradeId}}">{{item.tradeId}}</button>
+        <view class="adm-sub" wx:if="{{item.exit}}">退出记录 · {{item.exit}}</view>
+        <block wx:if="{{item.payment}}">
+          <view class="adm-meta" wx:if="{{item.payment.transactionId}}">交易单号{{item.payment.paidAt?' · '+item.paid:''}}</view>
+          <button wx:if="{{item.payment.transactionId}}" class="adm-reset code" bindtap="copy" data-field="transactionId" data-trade="{{item.tradeId}}">{{item.payment.transactionId}}</button>
+          <view class="note" wx:elif="{{!item.payment.refunded}}">交易单号待核实</view>
+          <view class="adm-meta">微信内部单号</view>
+          <button class="adm-reset code" bindtap="copy" data-field="platformId" data-trade="{{item.tradeId}}">{{item.payment.platformId}}</button>
+          <block wx:if="{{item.payment.channelId}}">
+            <view class="adm-meta">渠道单号</view>
+            <button class="adm-reset code" bindtap="copy" data-field="channelId" data-trade="{{item.tradeId}}">{{item.payment.channelId}}</button>
+          </block>
+          <view class="adm-sub" wx:if="{{item.payment.refundAmount}}">已退 <text class="returned">{{item.refundText}}</text></view>
+          <view class="adm-meta" wx:if="{{item.payment.granted && !item.payment.refunded}}">{{item.receiptNote}}</view>
+          <view class="adm-meta" wx:if="{{!item.payment.refunded}}">{{item.aftersale}}</view>
+        </block>
+        <view wx:elif="{{!item.resultText}}" class="adm-meta">{{item.needsEvidence?'缺少交易单号，等待平台补齐。':'仅凭签发记录无法确认是否调起收银台。'}}</view>
+        <button wx:if="{{item.parts.length}}" class="adm-link" data-idx="{{index}}" bindtap="toggleRefundDetails">{{item.refundExpanded?'收起明细':'退款明细'}}</button>
+        <block wx:if="{{item.refundExpanded}}">
+          <view class="adm-sub" wx:for="{{item.parts}}" wx:for-item="part" wx:key="key">
+            <text class="returned">{{part.amountText}}</text><text wx:if="{{part.when}}"> · {{part.when}}</text><text wx:if="{{part.manual && part.when}}" class="manual-tag">手动入账</text>
+            <view wx:if="{{part.id}}" class="adm-code">{{part.id}}</view>
+          </view>
+        </block>
+        <view wx:if="{{item.checkHint}}" class="note">{{item.checkHint}}</view>
+        <view wx:if="{{item.claimState}}" class="adm-sub">{{item.claimState}}{{item.reserved?' · 在途 '+item.reservedText:''}}</view>
+        <view class="actions" wx:if="{{canCheck && item.checkLabel || canRefund && item.maxRefund || canRelease && item.reserved}}">
+          <button class="adm-btn secondary" bindtap="action" data-mode="check" data-idx="{{index}}" wx:if="{{canCheck && item.checkLabel && item.task!=='queued' && item.task!=='running'}}">{{item.checkLabel}}</button>
+          <button wx:if="{{canCheck && item.checkLabel && item.checkId}}" class="adm-btn secondary" bindtap="continueCheck" disabled="{{busy||loading}}" data-idx="{{index}}">继续核对</button>
+          <button class="adm-btn secondary" bindtap="action" data-mode="refund" data-idx="{{index}}" wx:if="{{canRefund && item.maxRefund}}">登记退款</button>
+          <button class="adm-btn danger" bindtap="action" data-mode="release" data-idx="{{index}}" wx:if="{{canRelease && item.reserved}}">关闭登记</button>
+        </view>
+        <include src="./simulation.wxml"/>
+      </block>
+    </view>
+    <view class="adm-card">
+      <view class="adm-title">权益变化</view>
+      <view class="adm-sub">{{order.activeDays?'本单有效权益 '+order.activeDays+' 天':order.status==='refunded'?'本单已退款':order.days===0 && order.status==='success'?'本单永久会员':'请按逐笔发放记录核对'}}</view>
+      <view wx:if="{{order.accessText}}" class="adm-sub">{{order.accessText}}</view>
+      <view class="adm-divider"></view>
+      <view class="adm-title">时间线</view>
+      <view class="timeline" wx:for="{{order.events}}" wx:key="index"><text class="adm-meta">{{item.when}}</text><text class="adm-sub">{{item.label}}{{item.suffix?' · '+item.suffix:''}}</text></view>
+      <button class="adm-link" wx:for="{{order.related}}" wx:key="id" data-id="{{item.id}}" bindtap="openOrder">{{item.label}} · {{item.id}}</button>
+    </view>
+  </block>
+  <block wx:elif="{{!detail}}">
+    <button class="adm-reset adm-card entry" wx:for="{{items}}" wx:key="id" bindtap="openOrder" data-id="{{item.id}}" data-trade="{{item.tradeId}}">
+      <view class="adm-row"><text class="adm-title">{{item.title}} · {{item.priceText}}</text><text class="tag {{item.pending?'attention':''}}">{{item.statusText}}</text></view>
+      <view wx:if="{{item.paidCount}}" class="adm-sub">{{item.paidCount}} 笔付款 · 收款 <text class="income">{{item.grossText}}</text><block wx:if="{{item.refundAmount}}"> · 退款 <text class="returned">{{item.refundText}}</text></block></view>
+      <view wx:else class="adm-sub">{{item.paymentText}}</view>
+      <view class="adm-meta">{{item.at}}</view>
+      <view class="adm-code">{{item.id}}</view>
+      <view class="adm-meta" wx:if="{{item.flags}}">{{item.flags}}</view>
+    </button>
+  </block>
+</block>

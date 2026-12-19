@@ -1,0 +1,13 @@
+<view style="height:{{height}}px" aria-hidden="true"></view>
+<view class="page-bar" style="padding-top:{{top}}px">
+  <button wx:if="{{previous || step || !root}}" class="back-hit" size="mini" style="left:{{inset}}px"
+    hover-class="back-pressed" hover-stay-time="80" catchtap="back"
+    aria-label="{{step || previous ? '返回上一步' : '返回首页'}}">
+    <view class="back-face">
+      <view wx:if="{{step || previous}}" class="chevron" aria-hidden="true"></view>
+      <view wx:else class="house" aria-hidden="true"></view>
+      <text>{{step || previous ? '返回' : '首页'}}</text>
+    </view>
+  </button>
+  <view class="bar-title" style="margin:0 {{side}}px">{{title}}</view>
+</view>

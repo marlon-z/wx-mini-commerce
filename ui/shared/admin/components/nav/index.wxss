@@ -1,0 +1,42 @@
+:host { display: block; }
+.admin-tabs {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  z-index: 90; display: flex;
+  padding: 0 12rpx env(safe-area-inset-bottom);
+  background: #fff; border-top: 1rpx solid #dde4ef;
+  box-shadow: 0 -6rpx 22rpx rgba(23, 48, 88, .025);
+}
+button.item[size="mini"] {
+  flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column;
+  min-width: 0; min-height: 54px; width: auto; height: auto; gap: 7rpx;
+  padding: 14rpx 0 9rpx; margin: 0; color: #586a83; background: transparent;
+  font-size: 12px; line-height: 1.4; font-weight: 500;
+}
+button.item[size="mini"].selected { color: #214bc1; font-weight: 650; }
+.item::after { border: none; }
+.item.button-hover { opacity: .65; }
+.glyph, .glyph view, .glyph::before, .glyph::after { box-sizing: border-box; }
+.glyph { position: relative; width: 20px; height: 20px; }
+.glyph::before, .glyph::after, .glyph view { position: absolute; content: ''; }
+.home::before, .home::after {
+  width: 8px; height: 8px; border: 1.65px solid currentColor; border-radius: 2px; left: 1px; top: 1px;
+}
+.home::before { box-shadow: 0 10px 0 -1.5px #fff, 0 10px currentColor; }
+.home::after { left: 11px; box-shadow: 0 10px 0 -1.5px #fff, 0 10px currentColor; }
+.selected .home::before { background: currentColor; }
+.trade { border: 1.65px solid currentColor; border-radius: 3px; width: 16px; height: 19px; }
+.trade::before, .trade::after, .trade view { background: currentColor; left: 2px; top: 3px; width: 8px; height: 1.65px; border-radius: 2px; }
+.trade::after { top: 7px; }
+.trade view { top: 11px; width: 5px; }
+.member::before { top: 0; left: 5px; width: 10px; height: 10px; border-radius: 50%; border: 1.65px solid currentColor; }
+.member::after { left: 1px; width: 18px; top: 11px; height: 8px; border-radius: 9px 9px 2px 2px; border: 1.65px solid currentColor; }
+.ops { height: 18px; border-bottom: 1.65px solid currentColor; border-left: 1.65px solid currentColor; border-bottom-left-radius: 3px; }
+.ops::before, .ops::after, .ops view { width: 3px; bottom: 2px; background: currentColor; border-radius: 1px; }
+.ops::before { left: 3px; height: 7px; }
+.ops view { left: 8px; height: 14px; }
+.ops::after { left: 13px; height: 10px; }
+.more { margin: 2px; width: 18px; height: 15px; border: 1.65px solid currentColor; border-radius: 5px; }
+.more::before { width: 2px; height: 2px; border-radius: 50%; left: 6px; top: 5px; background: currentColor; box-shadow: -4px 0 currentColor, 4px 0 currentColor; }
+
+.dev-label { position:fixed; pointer-events:none; bottom:calc(54px + env(safe-area-inset-bottom)); right:0; z-index:91; border-top-left-radius:10rpx; padding:4rpx 12rpx; color:#885018; background:#fff1df; font-size:20rpx; }
+.nav-marker { position:absolute; width:8px; height:8px; top:-4px; right:-6px; border:1.5px solid #fff; border-radius:50%; background:#d93642; z-index:1; }

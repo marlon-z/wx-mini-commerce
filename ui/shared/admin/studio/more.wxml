@@ -1,0 +1,30 @@
+<import src="./state.wxml"/>
+<page-nav title="{{title}}" step="{{step}}" bind:back="onPageBack"/>
+<template is="gate" data="{{locked,gateError}}"/>
+<view wx:if="{{role}}" class="adm-page {{locked ? 'st-hidden' : ''}}">
+  <template is="state" data="{{loading,error}}"/>
+  <view class="adm-card">
+    <view class="adm-row">
+      <view class="adm-title">{{name || roleText}}</view><text class="st-flag">{{roleText}}{{dev ? ' · 开发区' : ''}}</text>
+    </view>
+    <view wx:if="{{pinHint}}" class="adm-divider"></view>
+    <view wx:if="{{pinHint}}" class="adm-row">
+      <view>
+        <view class="st-name">固定到工作台</view>
+        <view class="adm-meta">{{pinHint}}</view>
+      </view>
+      <switch aria-label="固定到工作台" checked="{{pinned}}" color="#214bc1" bindchange="pin"/>
+    </view>
+  </view>
+  <view wx:for="{{groups}}" wx:key="title">
+    <view class="st-heading adm-sub">{{item.title}}</view>
+    <view class="adm-card st-lines">
+      <button wx:for="{{item.items}}" wx:for-item="entry" wx:key="id" class="adm-reset st-line" size="mini" data-id="{{entry.id}}" bindtap="open">
+        <text class="st-name st-grow">{{entry.label}}<text wx:if="{{reported && entry.id === 'shares'}}" class="report-dot"></text></text><text class="adm-meta">{{entry.hint}}</text>
+        <view class="st-arrow"></view>
+      </button>
+    </view>
+  </view>
+  <button size="mini" class="adm-btn secondary st-more" bindtap="exit">退出管理后台</button>
+</view>
+<admin-nav wx:if="{{!locked}}" active="more"/>

@@ -1,0 +1,70 @@
+<import src="./state.wxml"/>
+<page-nav title="{{title}}" step="{{step}}" bind:back="onPageBack"/>
+<template is="gate" data="{{locked,gateError}}"/>
+<view wx:if="{{role}}" class="adm-page {{locked ? 'st-hidden' : ''}}">
+  <template is="state" data="{{loading,error}}"/>
+  <view wx:if="{{dev}}" class="adm-card adm-sub">开发区仅负责人可进入。这里的人员设置只用于验证权限流程。</view>
+  <block wx:if="{{!step}}">
+    <view class="adm-card">
+      <view class="adm-row"><view class="st-name">负责人 · {{principal}}</view><text class="st-flag done">已授权</text></view>
+      <view class="adm-meta st-spaced">由云端指定，不能在此更改</view>
+    </view>
+    <view class="st-heading"><text class="adm-title">工作人员</text>
+      <button wx:if="{{canAssign}}" size="mini" class="adm-btn" bindtap="open">添加人员</button>
+    </view>
+    <view wx:for="{{items}}" wx:key="id" class="adm-card">
+      <view class="adm-row">
+        <view class="st-grow"><view class="st-name">{{item.name}} · {{item.ref}}</view><view class="adm-sub">{{item.auth}}</view></view>
+        <text class="st-flag {{item.state === '已授权' ? 'done' : 'neutral'}}">{{item.state}}</text>
+      </view>
+      <view class="adm-divider"></view>
+      <view class="adm-row">
+        <text class="adm-meta st-grow">{{item.at}} 更新</text>
+        <button wx:if="{{canAssign}}" size="mini" class="adm-link" data-i="{{index}}" bindtap="open">{{item.enabled ? '调整' : '重新授权'}}</button>
+        <button wx:if="{{item.enabled && canAssign}}" size="mini" class="adm-link st-fail" data-stop="{{true}}" data-i="{{index}}" bindtap="open">停用</button>
+      </view>
+    </view>
+    <view wx:if="{{!loading && !error && !items.length}}" class="adm-card adm-empty">暂未添加其他工作人员</view>
+    <button wx:if="{{cursor}}" size="mini" class="adm-btn secondary st-more" loading="{{loading}}" bindtap="next">加载更多</button>
+  </block>
+  <block wx:else>
+    <view class="adm-card">
+      <view wx:if="{{target}}" class="st-name">{{target.name}} · {{target.ref}}</view>
+      <block wx:else>
+        <view class="st-name">本小程序用户 ID</view>
+        <input class="adm-input st-spaced" value="{{openid}}" maxlength="64" placeholder="请对方从会员页复制" bindinput="set" data-field="openid" disabled="{{busy}}"/>
+      </block>
+      <block wx:if="{{!stop}}">
+        <view class="st-key">工作称呼</view>
+        <input class="adm-input" maxlength="24" value="{{nickname}}" data-field="nickname" bindinput="set" disabled="{{busy}}"/>
+        <view class="st-key">岗位权限</view>
+        <picker mode="selector" range="{{roles}}" range-key="label" value="{{roleIndex}}" bindchange="set" data-field="roleIndex" disabled="{{busy}}">
+          <view class="adm-input st-picker">{{roles[roleIndex].label}}<view class="st-arrow"></view></view>
+        </picker>
+        <view class="adm-meta st-spaced">{{roles[roleIndex].hint}}</view>
+        <view wx:if="{{roles[roleIndex].id === 'finance'}}" class="adm-row st-spaced">
+          <view class="st-grow">允许导出收支明细<view class="adm-meta">仅限脱敏数据，导出操作留痕</view></view>
+          <switch checked="{{exportAllowed}}" color="#214bc1" disabled="{{busy}}" data-field="exportAllowed" bindchange="set"/>
+        </view>
+        <view class="adm-row st-spaced"><text>长期授权</text><switch checked="{{!expiry}}" bindchange="permanent" color="#214bc1" disabled="{{busy}}"/></view>
+        <block wx:if="{{expiry}}">
+          <view class="st-key">有效至当日结束（北京时间）</view>
+          <picker mode="date" start="{{today}}" value="{{expiry}}" data-field="expiry" bindchange="set" disabled="{{busy}}">
+            <view class="adm-input st-picker">{{expiry}}<view class="st-arrow"></view></view>
+          </picker>
+        </block>
+      </block>
+      <view class="st-key">备注（选填）</view>
+      <input class="adm-input" value="{{reason}}" maxlength="120" placeholder="留空按操作名称记录，勿填个人信息" data-field="reason" bindinput="set" disabled="{{busy}}"/>
+    </view>
+    <view wx:if="{{preview}}" class="adm-card">
+      <view class="adm-title">变更预览</view>
+      <view class="st-name st-spaced">{{preview.name}} · {{preview.ref}}</view>
+      <view class="adm-sub">原权限　{{preview.before}}</view>
+      <view class="st-strong">变更后　{{preview.after}}</view>
+      <view class="adm-sub">备注　{{preview.reason}}</view>
+    </view>
+    <button wx:if="{{!preview}}" size="mini" class="adm-btn st-more" bindtap="verify" loading="{{busy}}" disabled="{{busy}}">核实身份并预览</button>
+    <button wx:else size="mini" class="adm-btn st-more {{stop ? 'danger' : ''}}" bindtap="apply" loading="{{busy}}" disabled="{{busy}}">{{stop ? '停用人员' : '提交授权'}}</button>
+  </block>
+</view>

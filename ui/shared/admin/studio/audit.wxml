@@ -1,0 +1,36 @@
+<import src="./state.wxml"/>
+<page-nav title="{{title}}" step="{{step}}" bind:back="onPageBack"/>
+<template is="gate" data="{{locked,gateError}}"/>
+<view wx:if="{{role}}" class="adm-page {{locked ? 'st-hidden' : ''}}">
+  <template is="state" data="{{loading,error}}"/>
+  <view class="adm-card">
+    <view class="st-field st-block">
+      <input class="adm-input" placeholder="操作号、动作名或目标编号" confirm-type="search" maxlength="100" value="{{query}}" bindinput="type" bindconfirm="run"/>
+      <button size="mini" class="adm-link" bindtap="run">查找</button>
+    </view>
+    <view class="st-chip-row">
+      <button wx:for="{{filters}}" wx:key="*this" size="mini" class="adm-chip {{index === filter ? 'active' : ''}}" data-i="{{index}}" bindtap="select">{{item}}</button>
+    </view>
+  </view>
+  <view wx:for="{{items}}" wx:key="id" class="adm-card st-lines">
+    <button size="mini" class="adm-reset st-line" data-id="{{item.id}}" bindtap="toggle" aria-expanded="{{expanded===item.id}}">
+      <view class="st-grow">
+        <view class="st-name">{{item.label}}</view>
+        <view wx:if="{{item.summary}}" class="adm-sub">{{item.summary}}</view>
+        <view class="adm-meta">{{item.roleText}} · {{item.at}}</view>
+      </view>
+      <text class="st-flag {{item.status === 'failed' ? 'due' : item.status === 'completed' ? 'done' : ''}}">{{item.state}}</text>
+    </button>
+    <view wx:if="{{expanded===item.id}}" class="st-wrap adm-sub st-section">
+      <view>操作人　{{item.roleText}} · {{item.who}}</view>
+      <view>动作　{{item.action}}</view>
+      <view wx:if="{{item.target}}">对象　{{item.target}}</view>
+      <view wx:if="{{item.reason}}">备注　{{item.reason}}</view>
+      <view wx:if="{{item.code}}">结果码　{{item.code}}</view>
+      <view>更新　{{item.end}}</view>
+      <view wx:if="{{item.requestId}}" class="adm-code">操作号　{{item.requestId}}</view>
+    </view>
+  </view>
+  <view wx:if="{{!loading && !error && !items.length}}" class="adm-card adm-empty">暂无符合条件的记录</view>
+  <button wx:if="{{cursor}}" size="mini" class="adm-btn secondary st-more" loading="{{loading}}" bindtap="next">加载更多</button>
+</view>

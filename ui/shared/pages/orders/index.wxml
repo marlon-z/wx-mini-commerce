@@ -1,0 +1,104 @@
+<import src="../../templates/payment-confirm.wxml" />
+<block wx:if="{{timelinePreview}}"><include src="../../templates/timeline.wxml" /></block>
+<block wx:else>
+  <page-nav title="我的订单" step="{{true}}" bind:back="onPageBack" bind:layout="onLayout" />
+  <view class="filter-bar" style="top:{{navHeight}}px">
+    <button wx:for="{{tabs}}" wx:key="*this" class="filter {{tab === index ? 'active' : ''}}"
+      size="mini" aria-selected="{{tab === index}}" data-tab="{{index}}" bindtap="onFilter"
+      disabled="{{!!loading || busy}}">{{item}}</button>
+  </view>
+  <view class="order-page">
+    <view class="list-meta">
+      <view wx:if="{{loading || busy}}" class="working" aria-live="polite">
+        <view class="loader" aria-hidden="true"></view>{{loading || '正在处理'}}
+      </view>
+      <text wx:else>{{countText}}</text>
+      <button class="plain" size="mini" bindtap="onRefresh" disabled="{{!!loading || busy}}">刷新</button>
+    </view>
+    <view wx:if="{{error}}" class="callout error" aria-live="polite">
+      <text>{{error}}</text><button size="mini" class="plain" bindtap="onRetry" disabled="{{busy}}">重试</button>
+    </view>
+    <view wx:if="{{feedback}}" class="callout" aria-live="polite">{{feedback}}</view>
+    <block wx:if="{{loading && !countText}}">
+      <view wx:for="{{3}}" wx:key="*this" class="order-row skeleton" aria-hidden="true">
+        <view class="line"></view><view class="line short"></view>
+      </view>
+    </block>
+    <block wx:elif="{{rows.length}}">
+      <view wx:for="{{rows}}" wx:key="orderId" id="{{item.orderId}}" class="order-row">
+        <view class="order-head">
+          <text class="product">{{item.title}}</text>
+          <text wx:if="{{item.statusText}}" class="state {{item.status}}">{{item.statusText}}</text>
+        </view>
+        <view class="order-head">
+          <view class="price"><text wx:if="{{item.multi}}" class="total-label">累计实付 </text>{{item.amount}}</view>
+          <text class="time">{{item.createdTime}}</text>
+        </view>
+        <view wx:if="{{item.countdown}}" class="message countdown {{item.urgent ? 'warn' : ''}}">
+          <view class="clock" aria-hidden="true"></view>
+          <text>{{item.urgent ? '即将超时，' : ''}}剩余 </text><text class="digits">{{item.countdown}}</text>
+        </view>
+        <view wx:elif="{{item.note && (item.refreshable || item.warn || expanded === item.orderId)}}" class="message {{item.warn ? 'warn' : ''}}">
+          {{item.note}}
+        </view>
+        <view class="actions">
+          <button size="mini" class="plain disclosure" data-id="{{item.orderId}}" bindtap="onToggle"
+            disabled="{{busy || !!loading}}" aria-expanded="{{expanded === item.orderId}}">
+            {{expanded === item.orderId ? '收起' : '详情'}}
+            <view class="chevron {{expanded === item.orderId ? 'open' : ''}}" aria-hidden="true"></view>
+          </button>
+          <button wx:if="{{item.canClose}}" size="mini" class="plain" data-id="{{item.orderId}}" bindtap="onClose"
+            disabled="{{busy || !!loading}}">关闭订单</button>
+          <button wx:if="{{item.canResume || item.newOrder}}" size="mini" class="plain primary" data-id="{{item.orderId}}" bindtap="onResume"
+            disabled="{{busy || !!loading}}">{{item.newOrder ? '新建订单' : '继续支付'}}</button>
+          <button wx:elif="{{item.refreshable}}" size="mini" class="plain" data-id="{{item.orderId}}" bindtap="onCheck"
+            disabled="{{busy || !!loading}}">刷新进度</button>
+        </view>
+        <view wx:if="{{expanded === item.orderId}}" class="details">
+          <view class="order-head">
+            <text>订单号</text>
+            <button size="mini" class="plain" data-id="{{item.orderId}}" bindtap="onCopy">复制单号</button>
+          </view>
+          <text class="number" user-select>{{item.orderId}}</text>
+          <view class="order-head" wx:if="{{item.createdTime}}"><text>下单时间</text><text>{{item.createdTime}}</text></view>
+          <view class="order-head" wx:if="{{item.paidTime}}"><text>付款时间</text><text>{{item.paidTime}}</text></view>
+          <block wx:if="{{item.multi}}">
+            <view class="order-head"><text>商品单价</text><text>{{item.unitPrice}}</text></view>
+            <view class="order-head"><text>成功付款</text><text>{{item.paidCount}} 笔</text></view>
+            <view class="order-head"><text>累计实付</text><text>{{item.amount}}</text></view>
+          </block>
+          <view wx:elif="{{item.partialRefund}}" class="order-head"><text>实付金额</text><text>{{item.amount}}</text></view>
+          <view wx:if="{{item.refundText}}" class="order-head"><text>已退金额</text><text>{{item.refundText}}</text></view>
+          <view wx:if="{{item.activeDaysText}}" class="order-head"><text>有效权益</text><text>{{item.activeDaysText}}</text></view>
+          <view wx:elif="{{item.partialRefund && item.status === 'success'}}" class="order-head"><text>会员权益</text><text>保留</text></view>
+          <view class="order-head" wx:if="{{item.closeDetail}}">
+            <text>关闭原因</text><text>{{item.closeDetail}}</text>
+          </view>
+          <view class="actions">
+            <button size="mini" class="plain" open-type="{{devMode ? '' : 'contact'}}" bindtap="onDevExternal" data-external="contact" binderror="onContactError">联系客服</button>
+            <button wx:if="{{item.canHide}}" size="mini" class="plain danger" data-id="{{item.orderId}}" bindtap="onDelete"
+              disabled="{{busy || !!loading}}">删除订单</button>
+          </view>
+        </view>
+      </view>
+    </block>
+    <view wx:elif="{{!error && !loading}}" class="empty">
+      <view wx:if="{{more}}">已加载的订单中暂无匹配结果</view>
+      <view wx:elif="{{tab}}">暂无{{tabs[tab]}}订单</view>
+      <view wx:else>当前微信账号暂无会员订单</view>
+    </view>
+    <button wx:if="{{more && !error}}" size="mini" class="plain more" bindtap="onLoadMore"
+      disabled="{{busy || !!loading}}">{{loading === '正在加载更多订单' ? loading : '加载更多'}}</button>
+    <view class="support">
+      <view class="order-head">
+        <text class="support-title">订单与售后</text>
+        <button size="mini" class="plain" open-type="{{devMode ? '' : 'contact'}}" bindtap="onDevExternal" data-external="contact" binderror="onContactError">联系客服</button>
+      </view>
+      <view>已扣款未到账？请勿重复支付。</view>
+      <view>{{isApple ? '查询扣款' : '查询扣款或申请退款'}}，可在「详情」复制单号发给客服。请勿发送密码或验证码。</view>
+      <view wx:if="{{isApple}}">Apple 内购退款由 Apple 审核，请保留购买收据。</view>
+    </view>
+    <view class="time time-zone" wx:if="{{rows.length}}">以上时间均为北京时间</view>
+  </view>
+  <template is="paymentConfirm" data="{{dialog: paymentDialog}}" />
+</block>

@@ -1,0 +1,17 @@
+<template name="gate">
+  <view wx:if="{{locked}}" class="adm-shield st-gate">
+    <view wx:if="{{gateError}}">
+      <view class="adm-title">{{gateError}}</view>
+      <button size="mini" class="adm-btn" bindtap="unlock">重新验证</button>
+      <button size="mini" class="adm-link" bindtap="onPageBack">返回</button>
+    </view>
+    <view wx:else class="adm-meta">正在确认身份</view>
+  </view>
+</template>
+<template name="state">
+  <view wx:if="{{error}}" class="adm-row adm-error st-error">
+    <text>{{error}}</text>
+    <button size="mini" class="adm-link" bindtap="retry">重试</button>
+  </view>
+  <view wx:elif="{{loading}}" class="st-progress" aria-label="正在加载"></view>
+</template>

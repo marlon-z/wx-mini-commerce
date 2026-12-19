@@ -1,0 +1,105 @@
+<view class="adm-card editor">
+  <view class="adm-title">{{formTitle}}</view>
+  <block wx:if="{{!retrying}}">
+  <view wx:if="{{person}}" class="adm-sub">{{person.user}} · {{person.title}} · {{person.until}}</view>
+  <view wx:if="{{form.grantText}}" class="note">{{form.grantText}}</view>
+  <view wx:if="{{form.tradeId}}" class="adm-code">{{form.tradeId}}</view>
+  <view wx:if="{{form.mode==='check' && form.checkHint}}" class="adm-sub">{{form.checkHint}}</view>
+  <view wx:if="{{editingNote}}" class="adm-meta">{{editingNote}}</view>
+  <block wx:if="{{form.mode==='outcome'}}">
+    <view class="preview">
+      <view class="strong">订单金额　{{form.chargeText}}</view>
+      <view class="adm-code" wx:if="{{form.receipt}}">退款单号　{{form.receipt}}</view>
+    </view>
+    <view wx:if="{{form.fixedResult}}" class="adm-row"><text>核对结果</text><text class="strong">{{form.fixedResult}}</text></view>
+    <radio-group wx:else class="review-options" data-field="outcome" bindchange="edit">
+      <label wx:for="{{form.options}}" wx:key="key" class="{{item.disabled?'locked':form.outcome===item.key?'chosen':''}}">
+        <radio color="#214bc1" disabled="{{busy||item.disabled}}" value="{{item.key}}" checked="{{form.outcome===item.key}}"/>{{item.label}}
+      </label>
+    </radio-group>
+    <block wx:if="{{form.outcome==='refunded'}}">
+      <view wx:if="{{form.refundText}}" class="adm-row"><text>本笔退款</text><text class="returned">{{form.refundText}}</text></view>
+      <block wx:else>
+        <label>实际退款金额（元）</label>
+        <input class="adm-input" value="{{form.amount}}" type="digit" placeholder="最多 {{form.chargeText}}" data-field="amount" bindinput="edit" disabled="{{busy}}"/>
+      </block>
+    </block>
+    <view class="adm-row">
+      <text class="grow">已按平台凭证核实</text>
+      <switch color="#214bc1" checked="{{form.verified}}" disabled="{{busy}}" data-field="verified" bindchange="edit"/>
+    </view>
+  </block>
+  <block wx:if="{{form.mode==='days'}}">
+    <label>补偿天数</label>
+    <input class="adm-input" type="number" value="{{form.count}}" maxlength="3" data-field="count" bindinput="edit"/>
+  </block>
+  <block wx:if="{{form.mode==='refund'}}">
+    <view class="note">{{form.hint}}</view>
+    <label>申请金额 · 可登记 {{form.cap}}</label>
+    <input class="adm-input" value="{{form.amount}}" type="digit" placeholder="单位为元" data-field="amount" bindinput="edit"/>
+  </block>
+  <block wx:if="{{form.mode==='product'}}">
+    <view class="preview">
+      <view class="adm-row"><text class="strong">{{form.title}} · {{form.days?form.days+' 天':'永久'}}</text><text class="strong">¥{{form.priceYuan}}</text></view>
+      <view class="adm-meta">只影响本小程序的新购买，微信后台道具不变。</view>
+    </view>
+    <view class="adm-row"><text class="strong">允许销售</text><switch color="#214bc1" checked="{{form.enabled}}" data-field="enabled" bindchange="edit"/></view>
+    <view class="adm-meta" wx:if="{{form.lockTerms}}">新旧版本共用销售开关。并行期间保留原价、道具、渠道和销售时间。</view>
+    <block wx:else>
+      <view class="adm-divider"></view>
+      <view class="adm-meta">销售渠道</view>
+      <view class="adm-row">微信支付<switch color="#214bc1" checked="{{form.wxEnabled}}" data-field="wxEnabled" bindchange="edit"/></view>
+      <view class="adm-row">苹果内购<switch color="#214bc1" checked="{{form.iosEnabled}}" data-field="iosEnabled" bindchange="edit"/></view>
+      <view class="adm-divider"></view>
+      <view class="adm-meta">销售时间 · 北京时间</view>
+      <view class="adm-row">开始销售<picker mode="date" value="{{form.start||today}}" data-field="start" bindchange="edit"><view class="adm-chip">{{form.start||'不限'}}</view></picker><button class="adm-link" bindtap="clearDate" data-field="start">清空</button></view>
+      <view class="adm-row">结束销售<picker mode="date" value="{{form.end||today}}" data-field="end" bindchange="edit"><view class="adm-chip">{{form.end||'不限'}}</view></picker><button class="adm-link" bindtap="clearDate" data-field="end">清空</button></view>
+      <view class="adm-row">调整生效<picker mode="date" value="{{form.effective||today}}" start="{{today}}" data-field="effective" bindchange="edit"><view class="adm-chip">{{form.effective||'立即'}}</view></picker><button class="adm-link" bindtap="clearDate" data-field="effective">清空</button></view>
+    </block>
+    <view class="adm-row">推荐展示<switch color="#214bc1" checked="{{form.recommended}}" data-field="recommended" bindchange="edit"/></view>
+    <view class="adm-divider"></view>
+    <button class="adm-reset adm-row full" bindtap="toggleAdvanced" aria-expanded="{{form.advanced}}">
+      <text class="strong">高级设置</text><text class="adm-link">{{form.advanced?'收起':'展开'}}</text>
+    </button>
+    <block wx:if="{{form.advanced}}">
+      <label>商品标题</label>
+      <input class="adm-input" value="{{form.title}}" maxlength="14" data-field="title" bindinput="edit"/>
+      <label>购买说明</label>
+      <input class="adm-input" value="{{form.description}}" maxlength="60" data-field="description" bindinput="edit"/>
+      <block wx:if="{{!form.lockTerms}}">
+        <label>道具编号 · 改价须换已核实的新道具</label>
+        <input class="adm-input" value="{{form.productId}}" maxlength="64" data-field="productId" bindinput="edit"/>
+        <label>售价（元）</label>
+        <input class="adm-input" value="{{form.priceYuan}}" type="digit" data-field="priceYuan" bindinput="edit"/>
+      </block>
+      <label>排序 · 小数字靠前</label>
+      <input class="adm-input" value="{{form.rank}}" type="number" maxlength="2" data-field="rank" bindinput="edit"/>
+    </block>
+  </block>
+  <block wx:if="{{form.mode==='publish'}}">
+    <view class="preview">
+      <view wx:if="{{form.lockTerms}}" class="adm-meta">销售开关同时影响新旧版本，展示调整仅在新版生效。</view>
+      <view>当前 · {{form.previous}}</view>
+      <view class="strong">{{form.title}} · ¥{{form.priceYuan}} · {{form.days?form.days+' 天':'永久'}}</view>
+      <view class="adm-sub">{{form.enabled?'允许销售':'停售'}} · {{form.wxEnabled?'微信支付 ':''}}{{form.iosEnabled?'苹果内购':''}}{{!form.wxEnabled&&!form.iosEnabled?'无渠道':''}}</view>
+      <view class="adm-code">{{form.productId}}</view>
+      <view class="adm-sub">{{form.description}}</view>
+      <view class="adm-meta">排序 {{form.rank}} · {{form.recommended?'推荐':'普通'}} · {{form.effective||'立即'}}生效</view>
+      <view class="adm-meta">销售期 {{form.start||'不限'}} 至 {{form.end||'不限'}}</view>
+    </view>
+  </block>
+  <include src="./editor-extra.wxml"/>
+  <block wx:if="{{form.mode==='bill'||form.mode==='publish'&&form.enabled}}">
+    <view class="adm-row"><text class="grow">{{form.mode==='bill'?'已确认列映射、金额单位、期间和人民币币种':'已核实平台道具、金额、时长与渠道'}}</text><switch color="#214bc1" checked="{{form.verified}}" data-field="verified" bindchange="edit"/></view>
+  </block>
+  <block wx:if="{{form.mode!=='product'}}">
+    <label>备注（选填）</label>
+    <textarea class="adm-input" value="{{form.reason}}" data-field="reason" bindinput="edit" maxlength="120" placeholder="留空按操作名称记录，勿填个人信息"/>
+  </block>
+  </block>
+  <view class="adm-error" wx:if="{{error}}">{{error}}</view>
+  <view class="actions">
+    <button class="adm-btn secondary" disabled="{{busy}}" bindtap="dismiss">返回</button>
+    <button class="adm-btn" disabled="{{busy}}" loading="{{busy}}" bindtap="submit">{{retrying?'核对原操作':form.mode==='product'?'保存草稿':person?'预览调整':'下一步'}}</button>
+  </view>
+</view>

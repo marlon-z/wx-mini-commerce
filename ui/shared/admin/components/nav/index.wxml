@@ -1,0 +1,7 @@
+<view wx:if="{{dev}}" class="dev-label" aria-label="当前为开发环境">开发区</view>
+<view class="admin-tabs" role="tablist">
+  <button wx:for="{{items}}" wx:key="key" size="mini" data-key="{{item.key}}" class="item {{active === item.key ? 'selected' : ''}}" aria-role="tab" aria-selected="{{active === item.key}}" catchtap="switchTab">
+    <view class="glyph {{item.key}}" aria-hidden="true"><view></view><text wx:if="{{markers && markers[item.key] != null ? markers[item.key] : indicators[item.key]}}" class="nav-marker"></text></view>
+    <text>{{item.label}}</text>
+  </button>
+</view>

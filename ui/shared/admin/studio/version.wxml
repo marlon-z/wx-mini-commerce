@@ -1,0 +1,126 @@
+<import src="./state.wxml"/>
+<page-nav title="{{title}}" step="{{step}}" bind:back="onPageBack"/>
+<template is="gate" data="{{locked,gateError}}"/>
+<view wx:if="{{role}}" class="adm-page {{locked ? 'st-hidden' : ''}}">
+  <template is="state" data="{{loading,error}}"/>
+  <view wx:if="{{items.length}}">
+    <view wx:if="{{role === 'owner'}}" class="adm-card update-card">
+      <view class="adm-row update-head">
+        <view class="adm-title">商业系统更新</view>
+        <button class="adm-link" size="mini" bindtap="checkUpdate" disabled="{{busy || loading}}" loading="{{loading}}">{{update.checking || update.active ? '刷新进度' : '检查更新'}}</button>
+      </view>
+      <block wx:if="{{update}}">
+        <view class="update-banner {{update.level}}">
+          <view class="adm-row">
+            <view class="update-verdict">
+              <view class="update-dot" aria-hidden="true"></view>
+              <text>{{update.title}}</text>
+            </view>
+            <text wx:if="{{update.level === 'current'}}" class="adm-digits update-number">{{update.current}}</text>
+          </view>
+          <view wx:if="{{update.level !== 'current' && (update.current || update.target)}}" class="update-versions adm-digits">
+            <text>当前 {{update.current || '待核实'}}</text>
+            <text>目标 {{update.target || '待核实'}}</text>
+          </view>
+          <view wx:if="{{update.next}}" class="update-tip">{{update.next}}</view>
+          <view wx:if="{{update.level === 'unknown'}}" wx:for="{{update.reasons}}" wx:key="*this" class="update-tip">{{item}}</view>
+        </view>
+        <view wx:if="{{update.level !== 'current' && update.level !== 'unknown'}}" class="update-impact">
+          <view wx:for="{{update.impact}}" wx:key="label" class="update-fact">
+            <view class="adm-meta">{{item.label}}</view>
+            <view class="st-name">{{item.value}}</view>
+          </view>
+        </view>
+        <view wx:if="{{update.task}}" class="update-task">
+          <view class="adm-row">
+            <view class="st-grow">
+              <view class="st-name {{update.task.failed ? 'st-fail' : ''}}">{{update.task.title}}</view>
+              <view class="adm-meta">{{update.task.mode}} {{update.task.when}}</view>
+            </view>
+            <button wx:if="{{update.cancel}}" class="adm-link" size="mini" disabled="{{busy || loading}}" data-mode="cancel" bindtap="requestUpdate">撤回任务</button>
+          </view>
+          <view wx:if="{{update.task.message}}" class="adm-sub">{{update.task.message}}</view>
+        </view>
+        <view class="adm-row update-footer">
+          <text class="adm-meta">{{update.checked ? '同步于 ' + update.checked : '尚未同步'}}</text>
+          <button wx:if="{{update.hasPlan}}" class="adm-link" size="mini" disabled="{{busy || loading}}" aria-expanded="{{planOpen}}" bindtap="togglePlan">
+            {{planOpen ? '收起' : update.level === 'current' ? '更新说明' : '查看升级方案'}}
+            <view class="st-arrow {{planOpen ? 'opened' : ''}}" aria-hidden="true"></view>
+          </button>
+        </view>
+        <view wx:if="{{planOpen}}" class="update-details">
+          <block wx:if="{{update.level !== 'unknown' && update.reasons.length}}">
+            <view class="st-key">注意事项</view>
+            <view wx:for="{{update.reasons}}" wx:key="*this" class="adm-sub">{{item}}</view>
+          </block>
+          <block wx:if="{{update.notes.length}}">
+            <view class="st-key">更新说明</view>
+            <view wx:for="{{update.notes}}" wx:key="*this" class="adm-sub update-note">{{item}}</view>
+          </block>
+          <block wx:if="{{update.level !== 'current' && update.level !== 'unknown'}}">
+            <view class="adm-divider"></view>
+            <view wx:for="{{update.details}}" wx:key="label" class="adm-row update-line">
+              <text class="adm-sub">{{item.label}}</text>
+              <text class="st-grow">{{item.value}}</text>
+            </view>
+          </block>
+        </view>
+        <view wx:if="{{update.full}}" class="st-actions update-actions">
+          <button wx:if="{{update.cloudOnly}}" class="adm-btn secondary" size="mini" disabled="{{busy || loading}}" data-mode="cloud" bindtap="requestUpdate">仅升级兼容云端</button>
+          <button class="adm-btn" size="mini" disabled="{{busy || loading}}" data-mode="full" bindtap="requestUpdate">{{update.level === 'review' ? (update.remote ? '准备新版' : '完整升级') : '立即升级'}}</button>
+        </view>
+      </block>
+      <view wx:elif="{{busy || loading}}" class="adm-meta">正在核实版本与任务进度</view>
+      <view wx:else class="adm-meta">暂无可核实的版本记录</view>
+    </view>
+    <view class="adm-card st-lines" wx:if="{{role === 'owner' && !locked}}">
+      <button class="adm-reset st-line ai-toggle" size="mini" bindtap="toggleGuide" disabled="{{loading || busy}}" aria-expanded="{{aiOpen}}">
+        <text class="st-name st-grow">接入 AI 开发工具</text>
+        <text class="adm-meta">{{aiOpen ? '收起' : '查看指令'}}</text>
+        <view class="st-arrow {{aiOpen ? 'opened' : ''}}" aria-hidden="true"></view>
+      </button>
+      <view wx:if="{{aiOpen}}" class="ai-guide">
+        <view class="adm-sub">复制给能读取项目的 AI，再说明需求。</view>
+        <view class="ai-choices">
+          <button wx:for="{{aiChoices}}" wx:key="id" size="mini" class="adm-chip {{item.id === 'feedback' ? 'ai-feedback' : ''}} {{aiScene === item.id ? 'active' : ''}}" data-id="{{item.id}}" bindtap="selectGuide" disabled="{{busy || loading}}" aria-pressed="{{aiScene === item.id}}">{{item.title}}</button>
+        </view>
+        <view class="ai-text adm-sub">{{aiText}}</view>
+        <button class="adm-btn ai-copy" size="mini" bindtap="copyGuide" disabled="{{busy || loading}}">复制指令</button>
+      </view>
+    </view>
+    <view class="adm-card">
+      <view class="adm-row"><text class="adm-title">当前运行</text><text class="st-flag">{{dev ? '开发区' : '正式区'}}</text></view>
+      <view class="st-line"><text class="st-grow">本机小程序构建</text><text class="st-name">{{build}}</text></view>
+      <view wx:if="{{publishRequired}}" class="publish-note"><text>发布要求</text><text class="st-grow">正式发布前需通过微信审核</text></view>
+      <view class="st-line"><text class="st-grow">内置商业系统</text><text class="st-name">{{kitVersion}}</text></view>
+      <view wx:if="{{observed}}" class="st-line"><text class="st-grow">本机正式版本</text><text class="st-name">{{observed}}</text></view>
+      <view class="adm-meta">读取于 {{cutoff}}</view>
+    </view>
+    <view class="adm-card">
+      <view class="adm-row"><text class="adm-title">服务与模块</text><text class="adm-meta">部署版本</text></view>
+      <view class="service-block" wx:for="{{services}}" wx:key="id">
+        <view class="service-toggle" bindtap="toggleModules" data-id="{{item.id}}" aria-role="button" aria-expanded="{{expanded === item.id}}">
+          <text class="st-name">{{item.label}}</text>
+          <text class="adm-meta st-grow">{{item.modules.length ? item.modules.length + ' 个模块' : ''}}</text>
+          <text class="{{item.version ? 'st-name' : 'adm-meta'}}">{{item.version || '待核实'}}</text>
+          <view class="st-arrow {{expanded === item.id ? 'opened' : ''}} {{item.modules.length ? '' : 'no-arrow'}}" aria-hidden="true"></view>
+        </view>
+        <view wx:if="{{expanded === item.id}}" class="module-detail">
+          <view class="adm-meta">核实于 {{item.at}}</view>
+          <view wx:for="{{details}}" wx:for-item="part" wx:key="id" class="adm-row module-row">
+            <text class="st-grow">{{part.label}}</text><text>{{part.version}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view class="adm-card">
+      <view class="adm-title">发布与配置</view>
+      <view class="st-line" wx:for="{{items}}" wx:key="id">
+        <view class="st-grow"><view>{{item.label}}</view><view wx:if="{{item.at}}" class="adm-meta">核实于 {{item.at}}</view></view>
+        <text class="{{item.version ? 'st-name' : 'adm-meta'}}">{{item.version || '待核实'}}</text>
+      </view>
+      <button size="mini" class="adm-link st-more" wx:if="{{hasConfig}}" bindtap="config">查看业务配置与回退记录</button>
+    </view>
+    <button size="mini" class="adm-btn secondary st-more" loading="{{loading}}" bindtap="retry">刷新记录</button>
+  </view>
+</view>

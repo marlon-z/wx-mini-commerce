@@ -1,0 +1,75 @@
+<block wx:if="{{people}}">
+  <block wx:if="{{detail && person}}">
+    <view class="adm-card" wx:if="{{person.missing}}">
+      <view class="adm-title">暂未核实</view>
+      <view class="adm-sub">没有匹配本应用的可信记录。请用户在会员中心查看用户 ID，再用完整原值查询。</view>
+    </view>
+    <block wx:else>
+      <view class="adm-card">
+        <view class="adm-row"><text class="adm-title">{{person.title}}</text><text class="tag">{{person.sourceText}}</text></view>
+        <view class="adm-code">{{person.user}}</view>
+        <view class="adm-sub">{{person.until}}</view>
+        <include src="./validity-extra.wxml"/>
+        <view class="adm-meta" wx:if="{{person.nextTierAt}}">下次等级变更 · {{person.next}}</view>
+        <view class="adm-meta" wx:if="{{!person.limited}}">最近付费 · {{person.last}}</view>
+        <view wx:if="{{!person.trusted}}" class="note">只有历史档案，请用用户提供的完整 ID 核实后再调整。</view>
+        <view wx:if="{{person.accessProof}}" class="adm-meta">已核实本应用近期访问凭据</view>
+        <view class="actions" wx:if="{{canAdjust && person.trusted && !person.permanent}}">
+          <button class="adm-btn" bindtap="action" data-mode="upgrade" loading="{{choosingCard}}" disabled="{{busy}}">升级</button>
+          <button class="adm-btn secondary" bindtap="action" data-mode="days">补偿天数</button>
+          <include src="./adjust-extra.wxml"/>
+        </view>
+      </view>
+      <include src="./member-extra.wxml"/>
+      <view class="adm-card">
+        <block wx:if="{{!person.limited}}">
+        <view class="adm-title">权益来源</view>
+        <view wx:if="{{!person.grants.length}}" class="adm-meta">暂无可追溯的发放明细</view>
+        <view class="row-entry" wx:for="{{person.grants}}" wx:key="id">
+          <view class="adm-row"><text>{{item.label}} · {{item.days?item.days+' 天':'永久'}}</text><text class="adm-meta">{{item.when}}</text></view>
+          <view class="adm-meta" wx:if="{{item.when!==item.starts}}">起算 {{item.starts}}</view>
+          <button class="adm-link code" wx:if="{{item.orderId}}" bindtap="openOrder" data-id="{{item.orderId}}" data-trade="{{item.tradeId}}">{{item.tradeId || item.orderId}}</button>
+        </view>
+        <view class="adm-meta" wx:if="{{person.moreGrants}}">显示最近 50 笔有效来源</view>
+        <view class="adm-divider"></view>
+        </block>
+        <view class="adm-title">{{person.limited?'本次查询订单':'相关订单'}}</view>
+        <view wx:if="{{!person.orders.length}}" class="adm-meta">{{person.limited?'请按原订单编号查询交易。':'暂无可关联订单'}}</view>
+        <button class="adm-reset row-entry full" wx:for="{{person.orders}}" wx:key="id" bindtap="openOrder" data-id="{{item.id}}">
+          <view class="adm-row"><text>{{item.title}} · {{item.priceText}}</text><text class="adm-link">{{item.statusText}}</text></view>
+          <view class="adm-sub">{{item.paymentText}}</view>
+          <view class="adm-meta">{{item.at}}</view>
+        </button>
+        <view class="adm-meta" wx:if="{{person.moreOrders}}">显示最近 20 张订单</view>
+      </view>
+      <view class="adm-card" wx:if="{{person.adjustments.length}}">
+        <view class="adm-title">人工调整</view>
+        <view class="row-entry" wx:for="{{person.adjustments}}" wx:key="id">
+          <view class="adm-row"><text class="strong">{{item.label}}</text><text class="adm-meta">{{item.revoked?'已撤销':item.when}}</text></view>
+          <view class="adm-code">{{item.id}}</view>
+          <view class="adm-sub">{{item.note}}</view>
+          <view class="adm-row">
+            <button wx:if="{{canAdjust && item.available}}" class="adm-link" bindtap="action" data-mode="revoke" data-idx="{{index}}">撤销此笔</button>
+          </view>
+        </view>
+      </view>
+      <view class="adm-meta">以上为云端权益。设备同步时间未知，离线缓存可能延迟更新。</view>
+    </block>
+  </block>
+  <block wx:elif="{{!detail}}">
+    <view class="adm-card" wx:if="{{stats && !stats.truncated}}">
+      <view class="adm-title">{{section==='rights'?'选择要调整的账号':'会员概览'}}</view>
+      <view class="metrics">
+        <view><text>有效会员</text><text>{{stats.active}}</text></view>
+        <view><text>永久会员</text><text>{{stats.permanent}}</text></view>
+        <view><text>7 天内到期</text><text>{{stats.expiring}}</text></view>
+      </view>
+      <view class="adm-meta" wx:if="{{stats.sourceStats}}">永久来源 · {{stats.sourceStats}}</view>
+      <view class="adm-meta">统计截至 {{stats.when}}</view>
+    </view>
+    <button class="adm-reset adm-card entry" wx:for="{{items}}" wx:key="id" bindtap="openMember" data-subject="{{item.id}}">
+      <view class="adm-row"><text class="adm-title">{{item.title}}</text><text class="tag">{{item.sourceText}}</text></view>
+      <view class="adm-row"><text class="adm-code">{{item.user}}</text><text class="adm-meta">{{item.until}}</text></view>
+    </button>
+  </block>
+</block>

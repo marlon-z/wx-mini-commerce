@@ -1,0 +1,18 @@
+<template name="paymentConfirm">
+  <view wx:if="{{dialog}}" class="payment-mask">
+    <view class="payment-backdrop" catchtouchmove="onBlockPaymentScroll"></view>
+    <view class="payment-confirm" aria-role="dialog" aria-label="{{dialog.title}}">
+      <view class="payment-heading">{{dialog.title}}</view>
+      <view wx:if="{{dialog.product || dialog.amount}}" class="payment-item">
+        <text>{{dialog.product}}</text><text class="payment-amount">{{dialog.amount}}</text>
+      </view>
+      <view wx:if="{{dialog.description}}" class="payment-copy">{{dialog.description}}</view>
+      <view class="payment-actions {{dialog.choose ? 'is-selection' : ''}}">
+        <button size="mini" data-token="{{dialog.token}}" data-choice="" bindtap="onAnswerPayment">取消</button>
+        <button wx:if="{{dialog.choose}}" size="mini" data-token="{{dialog.token}}" data-choice="replace" bindtap="onAnswerPayment">新建订单</button>
+        <button size="mini" data-token="{{dialog.token}}" data-choice="{{dialog.choose ? 'resume' : 'confirm'}}"
+          bindtap="onAnswerPayment" class="{{dialog.danger ? 'is-danger' : 'is-primary'}}">{{dialog.confirm}}</button>
+      </view>
+    </view>
+  </view>
+</template>

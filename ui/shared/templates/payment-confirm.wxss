@@ -1,0 +1,74 @@
+.payment-mask {
+  position: fixed;
+  z-index: 1000;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 24, 54, .48);
+  padding: 24px 16px;
+}
+.payment-backdrop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+}
+.payment-confirm {
+  position: relative;
+  overscroll-behavior: contain;
+  width: 100%;
+  max-width: 368px;
+  max-height: calc(100vh - 96px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 18px;
+  padding: 24px 20px 20px;
+  color: #151e32;
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.payment-heading { font-size: 19px; line-height: 1.45; font-weight: 650; }
+.payment-item {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 600;
+}
+.payment-amount { flex-shrink: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+.payment-copy { margin-top: 8px; color: #536179; font-size: 14px; }
+.payment-actions { margin-top: 20px; display: flex; gap: 10px; }
+.payment-actions.is-selection { flex-direction: column-reverse; }
+.payment-actions button[size="mini"] {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 8px;
+  margin: 0;
+  border-radius: 11px;
+  color: #2447c2;
+  background: #edf2ff;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+}
+.payment-actions button[size="mini"]::after { border: 0; }
+.payment-actions button.is-primary[size="mini"] { background: #2447c2; color: #fff; }
+.payment-actions button.is-danger[size="mini"] { background: #ad2c26; color: #fff; }
+.payment-actions button[size="mini"].button-hover { opacity: .75; }
+@media (orientation: landscape) and (max-height: 440px) {
+  .payment-mask { padding: 8px 16px; }
+  .payment-confirm { max-height: calc(100vh - 32px); padding: 14px 16px; }
+  .payment-item, .payment-actions { margin-top: 8px; }
+}

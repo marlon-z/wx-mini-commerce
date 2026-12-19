@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "全局查找",
+  "enablePullDownRefresh": true,
+  "enableShareAppMessage": false,
+  "enableShareTimeline": false,
+  "usingComponents": {
+    "page-nav": "/components/page-nav/page-nav"
+  }
+}
