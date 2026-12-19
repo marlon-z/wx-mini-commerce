@@ -148,3 +148,29 @@ test('rechecking write mode inside the transaction prevents stale grants',async(
   assert.equal(response.code,'DENIED')
   assert.equal(applied,false)
 })
+
+test('time corrections are scoped to one receipt and disappear once the platform date exists',async()=>{
+  const trade=createTradeAdmin({cards:{unlock:{title:'单项授权'}},timeReviews:true})
+  assert.ok(!kit.actions['finance.resolve'])
+  assert.deepEqual(trade.actions['finance.resolve'].roles,['owner'])
+  const row={_id:'M'+'e'.repeat(30),env,appid,openid:'holder_example_1',state:'refunded',
+    paidAt:now-10000,platformId:'legacy-pay',price:600,refundId:'legacy-refund'}
+  const stored=new Map()
+  const ctx={...context,atomic:fn=>fn({}),read:async(name,id)=>name==='orders'?row:stored.get(id),
+    ref:(name,id)=>{assert.equal(name,'ledger');return {set:async({data})=>stored.set(id,data)}}}
+  const {core,reviews}=trade
+  const current=()=>core.receipts(row)[0]
+  const [gap]=reviews.gaps(ctx,row,current(),true)
+  const p={orderId:row._id,tradeId:row._id,version:core.versionOf(ctx,row),key:gap.key,mode:'date',at:now-5000,
+    reason:'补录退款时间',confirmed:true}
+  const write=param=>trade.actions['finance.resolve'].run(ctx,param)
+  await assert.rejects(write({...p,amount:1}))
+  await assert.rejects(write({...p,at:now+1}))
+  await write(p)
+  assert.equal(stored.get(gap.key).at,p.at)
+  assert.equal(row.refundedAt,undefined)
+  await assert.rejects(write({...p,at:now-4000}))
+  row.refundedAt=now-1000
+  assert.deepEqual(reviews.gaps(ctx,row,current(),true),[])
+  assert.equal(current().parts[0].at,row.refundedAt)
+})

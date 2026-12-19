@@ -1,7 +1,7 @@
 'use strict'
 const { validTradeId } = require('../../core/order-ids')
 
-module.exports = function createAdminOrders(core,copy,accessForOrder) {
+module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews) {
   const { belongs, refId, orderNumber, validUser, query, range, requireRole, attempts, isBound, tradeIds,
     attemptKey, receipts, orderView, rawPayments, versionOf, time, reason, money, fee, cards } = core
 
@@ -213,6 +213,7 @@ module.exports = function createAdminOrders(core,copy,accessForOrder) {
       query(ctx,'tasks',{kind:'check',orderId:id},12,[['createdAt','desc']])
     ])
     const view=orderView(ctx,order,map), ps=receipts(order,map)
+    const gaps=timeReviews && ctx.role!=='support' ? await timeReviews.decorate(ctx,order,ps,map) : null
     const timeline=[]
     const add=(at,label,t='')=>{ if(time(at)) timeline.push({at,label,tradeId:t}) }
     add(order.createdAt,'建立订单')
@@ -233,14 +234,14 @@ module.exports = function createAdminOrders(core,copy,accessForOrder) {
       add(a.exitAt,exits[a.exitReason] || '退出付款',t)
       add(charge?.paidAt,'微信付款',t)
       add(charge?.startsAt,copy.start,t)
-      for (const r of charge?.parts || []) add(r.at,'成功退款 '+money(r.amount),t)
+      for (const r of charge?.parts || []) add(r.at,(r.manual?'退款（补录） ':'成功退款 ')+money(r.amount),t)
       add(record?.createdAt,'售后登记',t)
       add(task?.createdAt,'发起单笔核验',t)
       const hasGrant=rights?.grants?.some(g=>g.orderId===id&&(g.tradeId||order.paidTradeId||id)===t)
       const grant=charge?.refunded?'已全退':charge?.granted
         ? (!rights || !Array.isArray(rights.grants) || hasGrant ? '已发放' : '发放记录待核实')
         : charge?'待开通':a.awaitingSince || a.paidAt ?'凭据待补齐':'未见有效付款'
-      return { tradeId:t,attemptAt:time(a.createdAt),exit:exits[a.exitReason]||'',grant,
+      return { tradeId:t,...(gaps?{gaps:gaps.get(t)||[]}:{}),attemptAt:time(a.createdAt),exit:exits[a.exitReason]||'',grant,
         ...(ctx.role==='owner'&&!ctx.dev&&task?.actorId===ctx.actorId&&task?.status==='queued'&&task.expiresAt>ctx.now
           ? {checkId:task.requestId,retryAt:task.leaseUntil||0}:{}),
         task:task?.status==='queued'&&task.expiresAt<=ctx.now?'expired':task?.status||'',requested, reserved, maxRefund, recordId:reserved?record.requestId:'',

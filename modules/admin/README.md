@@ -25,21 +25,27 @@ const handle = createAdminGateway({
 | `route` 和 `permissionsFor` | 注册显式角色、函数与读写属性。扩展模块必须包含负责人角色。权限根据当前角色、写开关和注册动作重算。仅负责人和获单独授权的财务能导出。客服只能按完整编号查订单 |
 | 扩展 | 可通过 `member.view` 接入订单展示策略，产品专属能力从 `extend` 注入。每次写入均检查 `writable()`。写用例通过 `ctx.atomic` 落库。仅对宿主已自行保证幂等的外部动作显式配置 `externalActions`，禁止在重试事务内调用外部服务 |
 
+## 历史收支时间核对
+
+传入 `createTradeAdmin({cards, timeReviews:true})` 且开启财务模块时，注册仅限负责人的 `finance.resolve`。旧接入方默认关闭。客户端从 `orders.detail` 的逐次交易 `gaps` 取得可处理的凭证摘要。提交订单版号和对应摘要，操作前展示金额并取得确认。重复请求复用同一 requestId。操作记录保存于私有 ledger、operations 与 audit。云端事务校验应用、角色、原交易、金额、凭据及订单状态，禁止处理尚有付款或退款争议的记录。
+
+`handled` 仅从待核对移至已处理，时间未知不入账。有明确退款凭据时，`date` 允许负责人按平台记录补录成功时间，精确到秒，允许在已处理后补录。时间须在付款后至当前，不能改金额。补录不替代平台凭证，不触发收款、退款或权益变更。后来的平台时间优先。查询和导出共用原账本与按需批量读取的处理记录。原始凭据、原订单及支付任务保持不变。详情中的 manual 表示人工补录。
+
 ## 升级判断
 
 宿主的构建工具和管理服务使用同一套纯函数。版本取自已验证的锁文件和[发行声明](../../release.json)，不能信任客户端提交的目标版本、服务列表或判断结果。宿主负责校验数据来源及权限、检查文件差异、记录任务、执行部署和回退。本模块不写库，也不下载或执行远端代码。
 
 ```js
 const {assessUpdate, validateRelease, compareVersions} = require('./modules/admin/index')
-const candidate = validateRelease(require('./release.json'), '1.1.0')
+const candidate = validateRelease(require('./release.json'), '1.2.0')
 const result = assessUpdate({
-  current:'1.0.1', target:candidate.version, releases:[candidate],
+  current:'1.1.0', target:candidate.version, releases:[candidate],
   diff:{
-    client:true, server:['modules/admin/update-policy.js'],
+    client:false, server:['modules/admin/admin-time-reviews.js'],
     services:['admin'], incompatible:[], unregistered:[]
   }
 })
-// result.level === 'review'，result.cloudOnly === true
+// result.level === 'direct'，result.cloudOnly === true
 ```
 
 `compareVersions(a,b)` 逐段比较正式版本，返回 -1、0 或 1。非法版本抛错。`validateRelease(raw,expectedVersion)` 检查字段与标定版本，失败时抛错。对候选包只静态读取 JSON，避免载入待升级包的脚本。

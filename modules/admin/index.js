@@ -2,6 +2,7 @@
 
 const { createTradeCore, requireRole } = require('./admin-core')
 const createOrders = require('./admin-orders')
+const createTimeReviews = require('./admin-time-reviews')
 const createReports = require('./admin-reports')
 const rollup = require('./admin-rollup')
 const { createAdminGateway } = require('./admin-gateway')
@@ -20,16 +21,17 @@ function route(roles,run,write=false) {
 
 // Compiled once per application; the caller identity lives in ctx exclusively.
 // A product may omit the entire staff, finance or review surface.
-function createTradeAdmin({cards, fallbackTitle='商品', labels={}, financeEnabled=true, reviewEnabled=true, accessForOrder}) {
+function createTradeAdmin({cards, fallbackTitle='商品', labels={}, financeEnabled=true, reviewEnabled=true, timeReviews=false, accessForOrder}) {
   if (!cards || typeof cards!=='object' || Array.isArray(cards) ||
       !Object.values(cards).every(card=>typeof card?.title==='string' && card.title.trim())) {
     throw Error('Invalid catalog')
   }
   const core = createTradeCore({cards, fallbackTitle})
+  const reviews = financeEnabled && timeReviews===true ? createTimeReviews(core) : null
   const orders = createOrders(core,{
     replaced:'换购其他商品',start:'权益起算',partial:'',...labels
-  },accessForOrder)
-  const reports = createReports(core)
+  },accessForOrder,reviews)
+  const reports = createReports(core,reviews)
   const actions = {
     'orders.list': route(trade,orders.list),
     'orders.detail': route(trade,orders.details),
@@ -46,7 +48,8 @@ function createTradeAdmin({cards, fallbackTitle='商品', labels={}, financeEnab
     'finance.compare':route(finance,reports.bill),
     'finance.import':route(finance,reports.bill,true),
   })
-  return { actions, orders, reports, rollup, core }
+  if(reviews) actions['finance.resolve']=route(owner,reviews.resolve,true)
+  return { actions, orders, reports, rollup, core, reviews }
 }
 
 module.exports = {

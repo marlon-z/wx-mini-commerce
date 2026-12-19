@@ -3,7 +3,7 @@ const rollup = require('./admin-rollup')
 
 // The same compact, masked statements drive the dashboard, reports and bill
 // comparison. Only the original transaction ledger supplies financial facts.
-module.exports = function createAdminReports(core) {
+module.exports = function createAdminReports(core,reviews) {
   const { range,day,query,requireRole,time,refId,goodFee,nextToken,tradeIds,attempts,receipts,orderView,belongs,mask,reason,orderNumber }=core
   const inPeriod=(t,p)=>t>=p.from&&t<p.to
   const stats=()=>({gross:0,refunds:0,net:0,charges:0,returns:0})
@@ -32,15 +32,24 @@ module.exports = function createAdminReports(core) {
   const hashRef=(ctx,field,value)=>value?ctx.key('bill-reference',field,value):''
   function compact(ctx,o,map) {
     const v=orderView(ctx,o,map)
-    const ps=receipts(o,map).map(x=>({tradeId:x.tradeId,channelName:x.channelName,channel:x.channel,amount:x.amount,
+    const ps=receipts(o,map).map(x=>{
+      const gaps=reviews?reviews.items(ctx,o,x,map.get(x.tradeId)).filter(g=>g.canHandle):[]
+      const charge=gaps.find(g=>g.kind==='paid')
+      return {tradeId:x.tradeId,channelName:x.channelName,channel:x.channel,amount:x.amount,
+      ...(charge?{gap:charge.key}:{}),
       conflict:x.conflict,paidAt:x.paidAt,transactionId:hashRef(ctx,'transactionId',x.transactionId),
       platformId:hashRef(ctx,'platformId',x.platformId),
-      parts:x.parts.map(r=>({id:hashRef(ctx,'refundId',r.id),display:mask(r.id),amount:r.amount,at:r.at}))}))
+      parts:x.parts.map(r=>{
+        const g=!r.at&&gaps.find(g=>g.kind==='refund'&&g.id===r.id&&g.amount===r.amount)
+        return {id:hashRef(ctx,'refundId',r.id),display:mask(r.id),amount:r.amount,at:r.at,
+          ...(g?{gap:g.key,canDate:g.canDate}:{})}
+      })}
+    })
     return {id:o._id,createdAt:v.createdAt,version:o.productVersion||0,attempts:tradeIds(o).length,card:v.card,
       title:v.title,subject:ps.length?ctx.key('payer',v.subject):'',anomalies:v.anomalies,ps}
   }
   function financial(ctx,period){
-    return {kind:'finance',key:period.from+'-'+period.to+'-refund-v2',label:'交易日汇总',
+    return {kind:'finance',key:period.from+'-'+period.to+(reviews?'-receipt-review-v1':'-refund-v2'),label:'交易日汇总',
       async changes(since) {
         const cmd=ctx.db.command
         const changed=cmd.or([{updatedAt:cmd.gt(since)},{createdAt:cmd.gt(since)},{paidAt:cmd.gt(since)},
@@ -72,18 +81,29 @@ module.exports = function createAdminReports(core) {
     requireRole(ctx,'finance')
     return rollup.run(ctx,p,financial(ctx,range(ctx,p,7)))
   }
+  // Cache only the original receipt facts. Resolve sparse private annotations
+  // in batches on read, even when another function instance wrote the review.
+  async function reviewed(ctx,items,period) {
+    if(!reviews)return combine(items,period)
+    const keys=[]
+    for(const order of items)for(const p of order.ps){
+      if(p.gap)keys.push(p.gap)
+      for(const r of p.parts)if(r.gap)keys.push(r.gap)
+    }
+    return combine(items,period,await reviews.read(ctx,keys))
+  }
   async function collect(ctx,period,options={}) {
     const result=await rollup.load(ctx,financial(ctx,period),options)
-    const report=combine(result.items,period)
+    const report=await reviewed(ctx,result.items,period)
     return {...report,asOf:result.asOf,truncated:result.truncated,scanned:result.scanned,token:result.token||''}
   }
   function summarize(ctx,orders,map,period) {
     return combine(orders.map(o=>compact(ctx,o,map)),period)
   }
-  function combine(orders,period) {
+  function combine(orders,period,marks) {
     const totals={...stats(),orders:0,attempts:0,converted:0}
     const payers=new Set(),seen=new Set(),seenTx=new Set(),seenReturns=new Set()
-    const events=[],unknown=[],pending=Object.keys(anomalies).map(filter=>({filter,count:0,title:anomalies[filter],section:'orders'}))
+    const events=[],unknown=[],handled=[],pending=Object.keys(anomalies).map(filter=>({filter,count:0,title:anomalies[filter],section:'orders'}))
     const byDay={},byChannel={},byCard={},byMonth={}
     let conflicts=0
     for(const o of orders) {
@@ -96,11 +116,19 @@ module.exports = function createAdminReports(core) {
         if(p.conflict || seen.has(p.platformId) || p.transactionId&&seenTx.has(p.transactionId)){conflicts++;continue}
         seen.add(p.platformId)
         if(p.transactionId)seenTx.add(p.transactionId)
-        const record=(kind,amount,at,refundId='',display='')=>{
+        const record=(kind,amount,at,refundId='',display='',gap,canDate=false)=>{
+          const mark=!at && gap && marks?.get(gap)
+          const manual=!!(canDate && mark?.mode==='date' && mark.at>=p.paidAt)
+          if(manual)at=mark.at
           const id=p.platformId+'-'+kind+'-'+refundId
           const event={id,kind,amount,at,refundId,display,orderId:o.id,title:view.title,card:o.card,version:o.version,
             channel:p.channel,channelName:p.channelName,platformId:p.platformId,transactionId:p.transactionId,tradeId:p.tradeId}
-          if(!time(at)){unknown.push(event);return}
+          if(manual)event.manual=true
+          if(!time(at)){
+            if(mark?.mode==='handled')handled.push({...event,handled:true})
+            else unknown.push(event)
+            return
+          }
           if(!inPeriod(at,period))return
           if(kind==='paid'){payers.add(view.subject);converted=true}
           events.push(event)
@@ -112,16 +140,16 @@ module.exports = function createAdminReports(core) {
             increment(group[label],event)
           }
         }
-        record('paid',p.amount,p.paidAt)
+        record('paid',p.amount,p.paidAt,'','',p.gap)
         for(const part of p.parts) {
           if(part.id&&seenReturns.has(part.id)){conflicts++;continue}
           if(part.id)seenReturns.add(part.id)
-          record('refund',part.amount,part.at,part.id,part.display)
+          record('refund',part.amount,part.at,part.id,part.display,part.gap,part.canDate)
         }
       }
       if(inBatch&&converted)totals.converted++
     }
-    return {...totals,payers:payers.size,events:events.sort(sort),unknown,conflicts,pending,
+    return {...totals,payers:payers.size,events:events.sort(sort),unknown,handled,conflicts,pending,
       conversion:totals.orders?Math.round(1000*totals.converted/totals.orders)/10:null,
       byDay:Object.values(byDay).sort((a,b)=>b.label.localeCompare(a.label)),
       byChannel:Object.values(byChannel),byCard:Object.values(byCard),byMonth:Object.values(byMonth).sort((a,b)=>b.label.localeCompare(a.label))}
@@ -131,11 +159,17 @@ module.exports = function createAdminReports(core) {
     requireRole(ctx,'finance','viewer','operator')
     const period=range(ctx,p)
     const [transactions,members]=await Promise.all([
-      ctx.role==='operator'?null:rollup.load(ctx,financial(ctx,period),{daily:true}),
+      ctx.role==='operator'?null:rollup.load(ctx,financial(ctx,period),{daily:true,strict:p.afterReview===true}),
       ctx.role==='finance'||!memberTotals?null:memberTotals(ctx,period)])
     let finance={},uncertain=false,pending=[],unknownCount=0
     if(transactions&&!transactions.truncated){
-      const r=transactions.daily||combine(transactions.items,period)
+      let r=transactions.daily
+      if(reviews && r?.unknownCount) {
+        const full=await rollup.load(ctx,financial(ctx,period),{strict:true})
+        if(full.truncated)return {...members,pending,unknownCount,truncated:true}
+        r=await reviewed(ctx,full.items,period)
+      }
+      if(!r)r=await reviewed(ctx,transactions.items,period)
       if (['finance','owner'].includes(ctx.role)) pending=r.pending||[]
       finance={gross:r.gross,refunds:r.refunds,net:r.net,payers:r.payers}
       unknownCount=r.unknownCount??r.unknown?.length??0
@@ -174,20 +208,20 @@ module.exports = function createAdminReports(core) {
     const authorized=ctx.action==='finance.export'
     if(authorized&&ctx.role!=='owner'&&ctx.exportAllowed!==true)ctx.fail('FORBIDDEN','没有明细导出权限')
     const period=range(ctx,p,7)
-    const {events,unknown,...result}=await collect(ctx,period,{strict:authorized,refresh:p.refresh===true})
+    const {events,unknown,handled,...result}=await collect(ctx,period,{strict:authorized || (ctx.role==='owner' && p.refresh===true && p.afterReview===true),refresh:p.refresh===true})
     if(result.truncated){
       for(const k of ['gross','refunds','net','charges','returns','payers','orders','attempts','converted','conversion'])result[k]=null
     }
-    const type=['paid','refund','unknown'].includes(p.type)?p.type:'all'
-    const rows=type==='unknown'?unknown:events.filter(e=>type==='all'||e.kind===type)
+    const type=reviews&&p.type==='handled'?'handled':['paid','refund','unknown'].includes(p.type)?p.type:'all'
+    const rows=type==='unknown'?unknown:type==='handled'?handled:events.filter(e=>type==='all'||e.kind===type)
     const key=ctx.key('finance',ctx.actorId,period.from,period.to,type)
     ctx.audit({targetId:key,summary:(authorized?'导出脱敏明细':'查看收支明细')+' · '+day(period.from)+' 至 '+day(period.to-1),reason:authorized?reason(ctx,p):''})
-    if(authorized && (type==='unknown'||result.truncated||rows.length>500))ctx.fail('EXPORT_LIMIT','请选择时间明确且不超过 500 条的完整明细')
-    const visible=rows.map(({orderId,id,kind,title,channelName,amount,at,tradeId,version,display})=>({
-      orderId,id:ctx.key(id),kind,title,channelName,amount,at,version,tradeId,refundId:display}))
+    if(authorized && (type==='unknown'||type==='handled'||result.truncated||rows.length>500))ctx.fail('EXPORT_LIMIT','请选择时间明确且不超过 500 条的完整明细')
+    const visible=rows.map(({orderId,id,kind,title,channelName,amount,at,tradeId,version,display,manual,handled:done})=>({
+      orderId,id:ctx.key(id),kind,title,channelName,amount,at,version,tradeId,refundId:display,...(manual?{manual:true}:{}),...(done?{handled:true}:{})}))
     const page=authorized?{items:visible}:nextToken(ctx,visible,p.cursor,key)
     const follow=p.section==='refunds'&&!authorized&&!p.cursor?await reservations(ctx):{}
-    return {...result,...page,...follow,...period,type,unknownCount:unknown.length,coverage:events.length}
+    return {...result,...page,...follow,...period,type,unknownCount:unknown.length,handledCount:handled.length,coverage:events.length}
   }
 
   function statementRef(line) {
@@ -308,7 +342,7 @@ module.exports = function createAdminReports(core) {
       ctx.audit({targetId:key,summary:'账单核对预览，共 '+differences.length+' 项差异'})
       return {id:key,token,duplicate:!!last,count:rows.length,omitted:p.rows.length-rows.length,
         totals:feeStats,total:differences.length,differences:differences.slice(start,start+100).map(d=>({...d,line:lines.get(d.key)||0})),
-        unknown:local.unknown.length,
+        unknown:local.unknown.length+local.handled.length,
         completed,start,summaryOnly:true}
     }
     const memo=reason(ctx,p)

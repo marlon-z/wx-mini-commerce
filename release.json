@@ -1,13 +1,13 @@
 {
-  "version": "1.1.0",
-  "minimum": "1.0.1",
+  "version": "1.2.0",
+  "minimum": "1.1.0",
   "notes": [
-    "管理后台显示升级影响和微信提审要求",
-    "跨版本检查会保留中间版本的升级限制"
+    "后台按原始凭据区分交易核验与收支时间待核对",
+    "接入方启用后，负责人可标记已处理或补录退款成功时间。新增操作页面需随小程序提审"
   ],
   "cloud": true,
-  "client": true,
-  "review": true,
+  "client": false,
+  "review": false,
   "compatible": true,
   "migration": false,
   "rollback": true,
