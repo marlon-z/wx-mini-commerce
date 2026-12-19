@@ -42,7 +42,7 @@ function createProvider({ appid, openid, env }, validTradeId) {
     if (!sale || sale.orderId !== orderId || sale.quote.goodsPrice !== amount) throw Error('PAYMENT_DETAILS_MISMATCH')
     if (!records.has(tradeId)) {
       const payment = {
-        order_id: tradeId, wx_order_id: 'platform-' + tradeId, wxpay_order_id: 'payment-' + tradeId,
+        order_id: tradeId, wx_order_id: 'platform-' + tradeId, wxpay_order_id: 'payment-' + tradeId, channel_order_id: 'channel-' + tradeId,
         env_type: 1, order_type: 0, status: 3, paid_time: Math.floor(Date.now() / 1000),
         paid_fee: amount, order_fee: amount, left_fee: amount,
         biz_meta: JSON.stringify({ attach: sale.quote.attach })

@@ -43,6 +43,7 @@ module.exports = function createCatalog({ store, cards, decorate = () => ({}),
   // Default off in live calls unless the payment adapter has checked its own
   // credentials. Development calls may list isolated simulated catalog entries.
   async function products(appid, openid, platform, enabled = true) {
+    if (!cards.length) return []
     const gifts = giftPolicy(openid)
     const { data } = await db.collection(names.products).where({ _id: db.command.in(cards.map(card => card.id)) }).get()
     const rows = new Map(data.map(row => [row._id, row]))
