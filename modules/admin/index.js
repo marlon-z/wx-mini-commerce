@@ -56,7 +56,32 @@ function createTradeAdmin({cards, fallbackTitle='商品', labels={}, financeEnab
   return { actions, orders, reports, rollup, core, reviews }
 }
 
+// Frontend permission lists and runtime authorization use this exact same registry.
+function managementActions({trade,members,catalog}) {
+  const owner=['owner'],support=['owner','support'],operator=['owner','operator']
+  const actions={
+    ...trade.actions,
+    'products.list':route([...operator,'finance'],catalog.products),
+    'products.save':route(operator,catalog.productChange,true),
+    'products.publish':route(owner,catalog.productChange,true),
+  }
+  if(members)Object.assign(actions,{
+    'members.list':route(owner,members.list),
+    'members.rollup':route(owner,members.build,true),
+    'members.detail':route(support,members.detail),
+    'members.upgrades':route(owner,members.upgrades),
+    'members.preview':route(owner,members.adjust),
+    'members.adjust':route(owner,members.adjust,true),
+  })
+  return actions
+}
+
 module.exports = {
+  updateActions:require('./commerce-update').updateActions,
+  managementActions,
+  createMemberAdmin:require('./admin-members').createMemberAdmin,
+  ruleAt:require('./admin-members').ruleAt,
+  createProductAdmin:require('./admin-products'),
   createTradeAdmin, createAdminGateway, createAccess, permissionsFor, route,
   assessUpdate, compareVersions, validateRelease
 }

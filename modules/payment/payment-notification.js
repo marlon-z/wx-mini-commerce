@@ -32,4 +32,28 @@ function normalizeNotification(event, wx, appid, validTradeId, local = false) {
   return { payload, refund, numericText: refund && (typeof event.RefundFee === 'string' || typeof event.RetCode === 'string') }
 }
 
-module.exports = { normalizeNotification }
+
+async function receivePayment({event,wx,appid,validTradeId,local=false,payment,track=async()=>{}}) {
+  const notice = normalizeNotification(event, wx, appid, validTradeId, local)
+  if (!notice) return { error: 'INVALID_TRIGGER' }
+  if (notice.invalid) return { ErrCode: -1, ErrMsg: 'invalid' }
+  const { refund, numericText, payload } = notice
+  try {
+    const result = refund
+      ? await payment.syncRefundEvent(payload.OpenId, payload)
+      : await payment.syncDeliveryEvent(payload)
+    const synced = refund ? result.acknowledged : result.verified !== false && ['delivered', 'refunded'].includes(result.state)
+    console.log('[会员支付推送]', JSON.stringify({ event: payload.Event, state: result.state, reason: result.reason,
+      acknowledged: !!synced, ...(refund ? { numericText } : { reference: result.reference }) }))
+    await track({ ok: !!synced, refund })
+    return { ErrCode: synced ? 0 : -1, ErrMsg: synced ? 'success' : 'retry' }
+  } catch (error) {
+    await track({ ok:false, refund })
+    const reason = ['PAYMENT_DETAILS_MISMATCH', 'REFUND_DETAILS_MISMATCH', 'XPAY_ORDER_NOT_FOUND'].includes(error?.message)
+      ? error.message : undefined
+    console.warn('[会员支付推送]', JSON.stringify({ event: payload.Event, result: 'retry', reason }))
+    return { ErrCode: -1, ErrMsg: 'retry' }
+  }
+}
+
+module.exports={normalizeNotification,receivePayment}
