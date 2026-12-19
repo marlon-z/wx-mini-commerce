@@ -2,7 +2,8 @@
 const rollup = require('./admin-rollup')
 
 // The same compact, masked statements drive the dashboard, reports and bill
-// comparison. Only the original transaction ledger supplies financial facts.
+// comparison. A missing date excludes a receipt from dated statements only.
+// Financial decisions never act as a platform payment or delivery receipt.
 module.exports = function createAdminReports(core,reviews) {
   const { range,day,query,requireRole,time,refId,goodFee,nextToken,tradeIds,attempts,receipts,orderView,belongs,mask,reason,orderNumber }=core
   const inPeriod=(t,p)=>t>=p.from&&t<p.to
@@ -14,9 +15,11 @@ module.exports = function createAdminReports(core,reviews) {
     bucket.net=bucket.gross-bucket.refunds
   }
   const sort=(a,b)=>b.at-a.at || a.id.localeCompare(b.id)
-  const fields='_id appid env openid createdAt updatedAt hidden protocol cardId days price productId productVersion activeTradeId tradeIds payments paidCount paidTradeId platformId paidAt transactionId paymentVerifiedAt startsAt refundAmount refundId refundedAt refunds pendingRefund submittedAt needsDeliveryAck awaitingTradeIds reviewReason state nextCheckAt expiresAt closedAt closeReason openTradeIds cancelVerifiedAt partialRefund orderType refundLeftFee'
+  const fields='_id appid env openid createdAt updatedAt hidden protocol cardId days price productId productVersion activeTradeId tradeIds payments paidCount paidTradeId platformId paidAt transactionId paymentVerifiedAt startsAt refundAmount refundId refundedAt refunds refundDates refundStatus pendingRefund submittedAt needsDeliveryAck awaitingTradeIds reviewReason state nextCheckAt expiresAt closedAt closeReason openTradeIds cancelVerifiedAt partialRefund orderType refundLeftFee'
   function rangeFilter(ctx,period){
+    // All time is a separate selection: it is never the sum of date filters.
     const cmd=ctx.db.command
+    if(period.lifetime)return {appid:ctx.appid,env:0}
     const between=()=>cmd.gte(period.from).and(cmd.lt(period.to))
     const older={createdAt:cmd.lt(period.to)}
     const missing=cmd.or([{refundAmount:cmd.gt(0)},{state:'refunded'}])
@@ -26,7 +29,8 @@ module.exports = function createAdminReports(core,reviews) {
     const uncertain=cmd.exists?cmd.or([{refundTimesComplete:false},{refundTimesComplete:cmd.exists(false)},
       {updatedAt:cmd.gte(period.from)},{updatedAt:cmd.exists(false)}]):null
     const legacy=uncertain?cmd.and([older,missing,uncertain]):cmd.and([older,missing])
-    return cmd.and([{appid:ctx.appid,env:0},cmd.or([{createdAt:between()},{paidAt:between()},
+    const history=reviews?[cmd.and([older,{reviewReason:cmd.in(['PAYMENT_RECORD_MISSING','RECONCILIATION_REQUIRED'])}])]:[]
+    return cmd.and([{appid:ctx.appid,env:0},cmd.or([...history,{createdAt:between()},{paidAt:between()},
       {'payments.paidAt':between()},{'refundDates.at':between()},{refundedAt:between()},legacy])])
   }
   const hashRef=(ctx,field,value)=>value?ctx.key('bill-reference',field,value):''
@@ -45,11 +49,14 @@ module.exports = function createAdminReports(core,reviews) {
           ...(g?{gap:g.key,canDate:g.canDate}:{})}
       })}
     })
-    return {id:o._id,createdAt:v.createdAt,version:o.productVersion||0,attempts:tradeIds(o).length,card:v.card,
+    const open=reviews?.unresolved(ctx,o)
+    return {id:o._id,...(open?{unresolved:open.key,quote:open.amount}:{}),createdAt:v.createdAt,version:o.productVersion||0,attempts:tradeIds(o).length,card:v.card,
       title:v.title,subject:ps.length?ctx.key('payer',v.subject):'',anomalies:v.anomalies,ps}
   }
   function financial(ctx,period){
-    return {kind:'finance',key:period.from+'-'+period.to+(reviews?'-receipt-review-v1':'-refund-v2'),label:'交易日汇总',
+    return {kind:period.lifetime?'lifetime':'finance',
+      key:period.lifetime?'all-receipts-v1':period.from+'-'+period.to+(reviews?'-receipt-review-v2':'-refund-v2'),
+      label:period.lifetime?'累计收支汇总':'交易日汇总',
       async changes(since) {
         const cmd=ctx.db.command
         const changed=cmd.or([{updatedAt:cmd.gt(since)},{createdAt:cmd.gt(since)},{paidAt:cmd.gt(since)},
@@ -71,7 +78,7 @@ module.exports = function createAdminReports(core,reviews) {
         return {items:rows.map(o=>compact(ctx,o,map)),scanned:source.length,
           next:stop<selected.rows.length?source[stop-1]._id:selected.next}
       },
-      daily(items) {
+      daily:period.lifetime?null:function(items) {
         const {gross,refunds,net,payers,byDay,conflicts,unknown,pending}=combine(items,period)
         return {gross,refunds,net,payers,byDay,conflicts,pending,unknownCount:unknown.length}
       }
@@ -86,11 +93,30 @@ module.exports = function createAdminReports(core,reviews) {
   async function reviewed(ctx,items,period) {
     if(!reviews)return combine(items,period)
     const keys=[]
-    for(const order of items)for(const p of order.ps){
-      if(p.gap)keys.push(p.gap)
-      for(const r of p.parts)if(r.gap)keys.push(r.gap)
+    for(const order of items){
+      if(order.unresolved)keys.push(order.unresolved)
+      for(const p of order.ps){
+        if(p.gap)keys.push(p.gap)
+        for(const r of p.parts)if(r.gap)keys.push(r.gap)
+      }
     }
     return combine(items,period,await reviews.read(ctx,keys))
+  }
+  const allTime=Object.freeze({lifetime:true})
+  function buildLifetime(ctx,p){
+    requireRole(ctx,'finance')
+    return rollup.run(ctx,p,financial(ctx,allTime))
+  }
+  async function lifetime(ctx,p={}) {
+    requireRole(ctx,'finance','viewer')
+    const options={refresh:p.refresh===true,strict:ctx.role==='owner'&&p.refresh===true&&p.afterReview===true}
+    const {items,asOf,scanned,truncated,token}=await rollup.load(ctx,financial(ctx,allTime),options)
+    const totals=truncated?null:await reviewed(ctx,items,allTime)
+    const valid=totals&&!totals.conflicts
+    ctx.audit({summary:'查看累计收支'})
+    return {asOf,scanned,truncated,token:token||'',conflicts:totals?.conflicts||0,
+      gross:valid?totals.gross:null,refunds:valid?totals.refunds:null,net:valid?totals.net:null,
+      undatedReceipts:valid?totals.undatedReceipts:null,undatedRefunds:valid?totals.undatedRefunds:null}
   }
   async function collect(ctx,period,options={}) {
     const result=await rollup.load(ctx,financial(ctx,period),options)
@@ -102,13 +128,57 @@ module.exports = function createAdminReports(core,reviews) {
   }
   function combine(orders,period,marks) {
     const totals={...stats(),orders:0,attempts:0,converted:0}
+    const cumulative=period.lifetime===true
+    let undatedReceipts=0,undatedRefunds=0
+    function count(kind,amount,at){
+      increment(totals,{kind,amount})
+      if(!time(at)){
+        if(kind==='paid')undatedReceipts+=amount
+        else undatedRefunds+=amount
+      }
+    }
     const payers=new Set(),seen=new Set(),seenTx=new Set(),seenReturns=new Set()
     const events=[],unknown=[],handled=[],pending=Object.keys(anomalies).map(filter=>({filter,count:0,title:anomalies[filter],section:'orders'}))
     const byDay={},byChannel={},byCard={},byMonth={}
+    function recordDated(event,view){
+      const {at}=event
+      events.push(event)
+      increment(totals,event)
+      const when=day(at)
+      for (const [group,label] of [[byDay,when],[byMonth,when.slice(0,7)],[byChannel,event.channelName],
+        [byCard,view.title+(view.version?' V'+view.version:' · 原版')]]) {
+        if(!group[label])group[label]={label,...stats()}
+        increment(group[label],event)
+      }
+    }
     let conflicts=0
     for(const o of orders) {
       const view=o
-      const inBatch=inPeriod(o.createdAt,period)
+      const inBatch=!cumulative&&inPeriod(o.createdAt,period)
+      // Manual history is eligible only in the absence of any definitive
+      // platform outcome. Receiving one removes this key from the projection.
+      if(o.unresolved){
+        const mark=marks?.get(o.unresolved)
+        const decision=mark?.event==='result' && mark.orderId===o.id && mark.tradeId===o.id &&
+          mark.amount===o.quote && ['paid','unpaid','refunded'].includes(mark.outcome) &&
+          (mark.outcome==='refunded'?goodFee(mark.refundAmount)&&mark.refundAmount>0&&mark.refundAmount<=o.quote:mark.refundAmount===0)
+          ?mark:null
+        if(cumulative) {
+          if(decision&&decision.outcome!=='unpaid')count('paid',o.quote,0)
+          if(decision?.outcome==='refunded')count('refund',decision.refundAmount,decision.at)
+        }else {
+          const row={id:o.unresolved,orderId:o.id,tradeId:o.id,kind:'result',amount:o.quote,at:0,
+            title:o.title,version:o.version,channel:'unknown',channelName:'历史交易',outcome:decision?.outcome||'',
+            refundAmount:decision?.refundAmount||0,handled:!!decision}
+          if(!decision)unknown.push(row)
+          else handled.push(row)
+          if(decision?.outcome==='refunded'&&time(decision.at)&&inPeriod(decision.at,period)) {
+            const e={...row,kind:'refund',manual:true,amount:decision.refundAmount,at:decision.at,
+              id:o.unresolved+'-refund',handled:false,refundId:'',platformId:'',transactionId:'',card:o.card}
+            recordDated(e,o)
+          }
+        }
+      }
       if(inBatch){totals.orders++;totals.attempts+=o.attempts}
       let converted=false
       if(inBatch)for(const row of pending)if(view.anomalies.includes(row.filter))row.count++
@@ -120,25 +190,19 @@ module.exports = function createAdminReports(core,reviews) {
           const mark=!at && gap && marks?.get(gap)
           const manual=!!(canDate && mark?.mode==='date' && mark.at>=p.paidAt)
           if(manual)at=mark.at
+          if(cumulative){count(kind,amount,at);return}
           const id=p.platformId+'-'+kind+'-'+refundId
           const event={id,kind,amount,at,refundId,display,orderId:o.id,title:view.title,card:o.card,version:o.version,
             channel:p.channel,channelName:p.channelName,platformId:p.platformId,transactionId:p.transactionId,tradeId:p.tradeId}
           if(manual)event.manual=true
           if(!time(at)){
-            if(mark?.mode==='handled')handled.push({...event,handled:true})
+            if(mark?.mode==='handled')handled.push({...event,handled:true,outcome:kind==='paid'?'paid':'refunded'})
             else unknown.push(event)
             return
           }
           if(!inPeriod(at,period))return
           if(kind==='paid'){payers.add(view.subject);converted=true}
-          events.push(event)
-          increment(totals,event)
-          const when=day(at)
-          for (const [group,label] of [[byDay,when],[byMonth,when.slice(0,7)],[byChannel,p.channelName],
-            [byCard,view.title+(o.version?' V'+o.version:' · 原版')]]) {
-            if(!group[label])group[label]={label,...stats()}
-            increment(group[label],event)
-          }
+          recordDated(event,view)
         }
         record('paid',p.amount,p.paidAt,'','',p.gap)
         for(const part of p.parts) {
@@ -149,6 +213,7 @@ module.exports = function createAdminReports(core,reviews) {
       }
       if(inBatch&&converted)totals.converted++
     }
+    if(cumulative)return {...totals,undatedReceipts,undatedRefunds,conflicts}
     return {...totals,payers:payers.size,events:events.sort(sort),unknown,handled,conflicts,pending,
       conversion:totals.orders?Math.round(1000*totals.converted/totals.orders)/10:null,
       byDay:Object.values(byDay).sort((a,b)=>b.label.localeCompare(a.label)),
@@ -217,8 +282,8 @@ module.exports = function createAdminReports(core,reviews) {
     const key=ctx.key('finance',ctx.actorId,period.from,period.to,type)
     ctx.audit({targetId:key,summary:(authorized?'导出脱敏明细':'查看收支明细')+' · '+day(period.from)+' 至 '+day(period.to-1),reason:authorized?reason(ctx,p):''})
     if(authorized && (type==='unknown'||type==='handled'||result.truncated||rows.length>500))ctx.fail('EXPORT_LIMIT','请选择时间明确且不超过 500 条的完整明细')
-    const visible=rows.map(({orderId,id,kind,title,channelName,amount,at,tradeId,version,display,manual,handled:done})=>({
-      orderId,id:ctx.key(id),kind,title,channelName,amount,at,version,tradeId,refundId:display,...(manual?{manual:true}:{}),...(done?{handled:true}:{})}))
+    const visible=rows.map(({orderId,id,kind,title,channelName,amount,at,tradeId,version,display,manual,handled:done,outcome,refundAmount})=>({
+      orderId,id:ctx.key(id),kind,title,channelName,amount,at,version,tradeId,refundId:display,...(kind==='result'?{outcome,refundAmount}:outcome?{outcome}:{}),...(manual?{manual:true}:{}),...(done?{handled:true}:{})}))
     const page=authorized?{items:visible}:nextToken(ctx,visible,p.cursor,key)
     const follow=p.section==='refunds'&&!authorized&&!p.cursor?await reservations(ctx):{}
     return {...result,...page,...follow,...period,type,unknownCount:unknown.length,handledCount:handled.length,coverage:events.length}
@@ -342,7 +407,7 @@ module.exports = function createAdminReports(core,reviews) {
       ctx.audit({targetId:key,summary:'账单核对预览，共 '+differences.length+' 项差异'})
       return {id:key,token,duplicate:!!last,count:rows.length,omitted:p.rows.length-rows.length,
         totals:feeStats,total:differences.length,differences:differences.slice(start,start+100).map(d=>({...d,line:lines.get(d.key)||0})),
-        unknown:local.unknown.length+local.handled.length,
+        unknown:local.unknown.length+local.handled.filter(x=>x.outcome!=='unpaid').length,
         completed,start,summaryOnly:true}
     }
     const memo=reason(ctx,p)
@@ -357,5 +422,5 @@ module.exports = function createAdminReports(core,reviews) {
       return {id:key,completed:true}
     })
   }
-  return {summary,report,summarize,bill,normalize,compare,build,reservations}
+  return {summary,report,summarize,bill,normalize,compare,build,reservations,lifetime,buildLifetime}
 }

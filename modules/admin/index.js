@@ -48,7 +48,11 @@ function createTradeAdmin({cards, fallbackTitle='商品', labels={}, financeEnab
     'finance.compare':route(finance,reports.bill),
     'finance.import':route(finance,reports.bill,true),
   })
-  if(reviews) actions['finance.resolve']=route(owner,reviews.resolve,true)
+  if(reviews) Object.assign(actions,{
+    'finance.resolve':route(owner,reviews.resolve,true),
+    'finance.lifetime':route([...finance,'viewer'],reports.lifetime),
+    'finance.lifetimeRollup':route(finance,reports.buildLifetime,true)
+  })
   return { actions, orders, reports, rollup, core, reviews }
 }
 

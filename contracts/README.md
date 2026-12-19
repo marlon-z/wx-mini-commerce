@@ -11,7 +11,8 @@
 | 会员与退款 | 1200 分实付先退 400，再凭另一退款退 800。宿主采用部分退款保留权益策略 | 重放首笔退款不再加 400。累计全退仅还原该笔变动，时间不明留待核对 |
 | 管理请求 | `{action, payload, requestId}`，写入操作在事务内复核角色和幂等记录 | 同一操作 ID 变更参数时拒绝。查单用任务 ID，不能由前端指定收款凭据 |
 | 管理端订单详情 | 会员项目沿用原到期判断。单项商品通过[商品权益策略](../modules/admin/README.md)展示当前可用性 | 财务不可见。缺少判断依据可隐藏。不更改发放、退款或账本 |
-| 历史收支核对 | 可选的 `finance.resolve` 接受 `{orderId,tradeId,version,key,mode,at,confirmed:true,reason}`。mode 取 handled（at 为 0）或 date（退款成功时间毫秒）。`finance.report` 以 unknown 和 handled 区分两类明细 | 仅负责人可写。金额、账号、原始证据均由服务器读取。拒绝未决、冲突、过时和重复处理。原始平台时间优先 |
+| 历史收支核对 | 可选的 `finance.resolve` 接受 `{orderId,tradeId,version,key,mode,at,confirmed:true,reason}`。mode 取 outcome 时增加 outcome（paid、unpaid 或 refunded）与 refundAmount（实退整数分，其他为 0）。at 是退款成功时间毫秒或 0。兼容 handled 和 date。`finance.report` 以 unknown 和 handled 区分两类明细 | 仅负责人可写。金额、账号、原始证据均由服务器读取。拒绝未决、冲突、过时和重复处理。原始平台时间优先 |
+| 累计收支 | `finance.lifetime` 返回 gross、refunds、net、undatedReceipts 和 undatedRefunds（分）。未归期实收实退已包括在累计收支中 | 只读角色只看汇总。truncated 时用 finance.lifetimeRollup 逐页汇总后再读。冲突或截断期间不返回不完整金额 |
 | [升级判断](../modules/admin/README.md#升级判断) | 管理服务核对完整发行声明及宿主差异，兼容云端可单独更新。客户端变动需提审 | 声明缺失、实际差异超出声明、迁移或回退风险一律阻止。保留现有 `admin.v1` 和数据格式 |
 
 独立回归在 [tests](../tests)，包括两种授权、苹果退款凭据、客户端中断、权限和报表。接入侧另用旧客户端回归，不把真实记录或密钥提交到本库。

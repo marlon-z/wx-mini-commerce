@@ -27,9 +27,11 @@ const handle = createAdminGateway({
 
 ## 历史收支时间核对
 
-传入 `createTradeAdmin({cards, timeReviews:true})` 且开启财务模块时，注册仅限负责人的 `finance.resolve`。旧接入方默认关闭。客户端从 `orders.detail` 的逐次交易 `gaps` 取得可处理的凭证摘要。提交订单版号和对应摘要，操作前展示金额并取得确认。重复请求复用同一 requestId。操作记录保存于私有 ledger、operations 与 audit。云端事务校验应用、角色、原交易、金额、凭据及订单状态，禁止处理尚有付款或退款争议的记录。
+启用 `createTradeAdmin({cards,timeReviews:true})` 且未禁用财务模块时，负责人可调用 `finance.resolve`。每日、每月和指定期间的报表只按有效时间归期。累计数据单独从全量已确认凭据计算，同一付款和退款凭据分别去重。确认时间未知的收退款不会再加减一次。待付款、在途退款、口头说明不算已确认的收退款。
 
-`handled` 仅从待核对移至已处理，时间未知不入账。有明确退款凭据时，`date` 允许负责人按平台记录补录成功时间，精确到秒，允许在已处理后补录。时间须在付款后至当前，不能改金额。补录不替代平台凭证，不触发收款、退款或权益变更。后来的平台时间优先。查询和导出共用原账本与按需批量读取的处理记录。原始凭据、原订单及支付任务保持不变。详情中的 manual 表示人工补录。
+* `orders.detail` 的逐笔 `gaps` 提供摘要、金额、允许结果、建议结果及最早退款时间。已确认的收款或分笔退款只能确认对应结果及金额。仅对旧协议单次付款、平台未给出明确结论且标记缺失或待对账的历史记录，负责人可依据凭证选择已收款、未收款或已退款。普通未付、取消、凭据冲突及退款中的订单不开放这种选择。
+* `finance.resolve` 的 `mode: 'outcome'` 记录财务结论，退款时间未知时传 0，可在已处理列表以 `date` 补录。兼容旧版 `handled` 和 `date`。重复请求沿用原 requestId。事务复核角色、订单版号、原交易、凭据和金额，单笔结果存入原有私有 ledger，操作记录进入 operations 和 audit。平台回执优先，补录不改支付和权益。手工记录不会执行真实收退款。
+* `finance.lifetime` 向负责人、财务和只读角色提供累计收款、退款、盈利和未归期收款及退款（人民币分）。不接受期间限制，不返回用户或票据。数据不完整或凭据冲突时金额为 null。若 truncated 为真，负责人或财务可用当前 token 逐次调用 `finance.lifetimeRollup` 并重新读取。汇总沿用分批游标、短期缓存和增量复查机制。无需常驻计时器。
 
 ## 升级判断
 
@@ -37,9 +39,9 @@ const handle = createAdminGateway({
 
 ```js
 const {assessUpdate, validateRelease, compareVersions} = require('./modules/admin/index')
-const candidate = validateRelease(require('./release.json'), '1.2.0')
+const candidate = validateRelease(require('./release.json'), '1.3.0')
 const result = assessUpdate({
-  current:'1.1.0', target:candidate.version, releases:[candidate],
+  current:'1.2.0', target:candidate.version, releases:[candidate],
   diff:{
     client:false, server:['modules/admin/admin-time-reviews.js'],
     services:['admin'], incompatible:[], unregistered:[]

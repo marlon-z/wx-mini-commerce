@@ -174,3 +174,35 @@ test('time corrections are scoped to one receipt and disappear once the platform
   assert.deepEqual(reviews.gaps(ctx,row,current(),true),[])
   assert.equal(current().parts[0].at,row.refundedAt)
 })
+
+test('confirmed refunds reduce lifetime income before review, and cannot be relabelled',async()=>{
+  const t=createTradeAdmin({cards:{unlock:{title:'单项授权'}},timeReviews:true})
+  const row={_id:'M'+'f'.repeat(30),env,appid,openid:'holder_example_1',state:'refunded',
+    createdAt:now-20000,paidAt:now-10000,platformId:'legacy-pay',price:600,refundId:'legacy-refund'}
+  const stored=new Map()
+  const ctx={...context,atomic:fn=>fn({}),read:async(name,id)=>name==='orders'?row:stored.get(id),
+    ref:(name,id)=>{assert.equal(name,'ledger');return {set:async({data})=>stored.set(id,{...data,_id:id})}}}
+  const [g]=t.reviews.gaps(ctx,row,t.core.receipts(row)[0],true)
+  assert.deepEqual(g.allowed,['refunded'])
+  const request={orderId:row._id,tradeId:row._id,version:t.core.versionOf(ctx,row),key:g.key,mode:'outcome',
+    outcome:'refunded',refundAmount:600,at:0,confirmed:true,reason:'核对结果'}
+  const write=changes=>t.actions['finance.resolve'].run(ctx,{...request,...changes})
+  for(const patch of [{outcome:'unpaid',refundAmount:0},{outcome:'paid',refundAmount:0},{refundAmount:599}])
+    await assert.rejects(write(patch))
+  await write({})
+  assert.equal(stored.get(g.key).outcome,'refunded')
+  assert.equal(stored.get(g.key).at,0)
+  const summary=t.reports.summarize(ctx,[row],new Map(),{from:0,to:now,lifetime:true})
+  assert.deepEqual([summary.gross,summary.refunds,summary.net,summary.undatedRefunds],[600,600,0,600])
+})
+
+test('only ambiguous single-trade history allows an operator to select a financial outcome',async()=>{
+  const t=createTradeAdmin({cards:{unlock:{title:'单项授权'}},timeReviews:true})
+  const row={_id:'M'+'d'.repeat(30),env,appid,openid:'holder_example_1',state:'pending',
+    price:600,createdAt:now-20000,reviewReason:'PAYMENT_RECORD_MISSING'}
+  const g=t.reviews.unresolved(context,row)
+  assert.deepEqual(g.allowed,['paid','unpaid','refunded'])
+  for(const patch of [{reviewReason:''},{paidAt:now-1},{platformId:'proof'},{protocol:2},{cancelVerifiedAt:now},
+    {refundAmount:200},{state:'closed'},{reviewReason:'PAYMENT_DELIVERY_CONFLICT'}])
+    assert.ok(!t.reviews.unresolved(context,{...row,...patch}))
+})
