@@ -27,7 +27,9 @@ function inventory(directory=root) {
       assert.ok(!stat.isSymbolicLink() && (stat.isDirectory() || stat.isFile()),'Unexpected entry '+rel)
       if(stat.isDirectory()) visit(rel)
       else {
-        assert.ok(/\.(?:js|json|md)$/.test(file)||file==='.gitignore','Unexpected release file '+rel)
+        assert.ok(/\.(?:js|json|md)$/.test(file)||file==='.gitignore'||
+          /^ui\/(?:shared|standalone)\/[a-zA-Z0-9_./-]+\.(?:wxml|wxss|wxs|png|jpg|svg)$/.test(rel)||
+          /^tools\/ci\/[a-z0-9_-]+\.ya?ml$/.test(rel),'Unexpected release file '+rel)
         files[rel]=sha(fs.readFileSync(target))
       }
     }
@@ -39,6 +41,11 @@ function inventory(directory=root) {
   assert.equal(pkg.private,true)
   const manifest={name:pkg.name,version:pkg.version,contracts:api,sha256:sha(JSON.stringify(files)),files}
   // Historical releases predate release.json and remain valid rollback pins.
+  if(files['contracts/standalone.json']){
+    const {files:standalone}=JSON.parse(fs.readFileSync(path.join(directory,'contracts/standalone.json')))
+    assert.ok(Array.isArray(standalone)&&standalone.every(f=>Object.hasOwn(files,f)))
+    manifest.standalone=standalone
+  }
   if (files['release.json']) manifest.release=readRelease(directory,pkg.version)
   return manifest
 }
@@ -46,7 +53,7 @@ function inventory(directory=root) {
 function compare(before,after){
   const changed=[...new Set([...Object.keys(before.files),...Object.keys(after.files)])]
     .filter(file=>before.files[file]!==after.files[file]).sort()
-  const client=changed.some(file=>/^(?:client|admin)\/.*\.(js|json)$/.test(file))
+  const client=changed.some(file=>/^ui\/(?:shared|standalone)\/.*\.(?:js|json|wxml|wxss|wxs|png|jpg|svg)$/.test(file) || /^(?:client|admin)\/.*\.(js|json)$/.test(file))
   const server=changed.filter(file=>/^(?:modules|adapters|core)\/.*\.(js|json)$/.test(file) ||
     file==='index.js' || file==='client/identifiers.js')
   const incompatible=Object.keys(before.contracts).filter(id=>before.contracts[id]!==after.contracts[id])

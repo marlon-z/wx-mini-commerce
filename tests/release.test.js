@@ -15,6 +15,9 @@ test('release manifest is reproducible and contains no environment settings or h
     if(!key.endsWith('.js'))continue
     const source=fs.readFileSync(path.join(root,key),'utf8')
     assert.doesNotMatch(source,/wx[a-f\d]{16}\b|adunit-[a-z0-9]{10,}|cloud\d-[a-z0-9]{12,}/i)
+    // The UI resolves its application adapters in the assembled mini program.
+    // tests/assemble.test.js checks all of these imports on the real output.
+    if(key.startsWith('ui/'))continue
     for(const [,ref] of source.matchAll(/require\(['"](\.[^'"]+)['"]\)/g)){
       const resolved=require.resolve(path.resolve(root,path.dirname(key),ref))
       assert.ok(resolved.startsWith(root+path.sep),key)
@@ -56,4 +59,12 @@ test('archive manifest includes the checked release; historical pins remain read
   assert.throws(()=>readRelease(directory,'1.0.1'))
   fs.copyFileSync(path.join(root,'release.json'),path.join(directory,'release.json'))
   assert.throws(()=>inventory(directory))
+})
+
+test('page, component and stylesheet changes require a client review',()=>{
+  const base={files:{},contracts:{}}
+  for(const name of ['ui/shared/admin/studio/version.wxml','ui/shared/admin/base.wxss','ui/standalone/app.json','ui/shared/pages/orders/index.js']){
+    assert.equal(compare(base,{...base,files:{[name]:'new'}}).client,true,name)
+  }
+  assert.equal(compare(base,{...base,files:{'docs/pages.md':'text'}}).client,false)
 })
