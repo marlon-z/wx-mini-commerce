@@ -1,0 +1,16 @@
+{
+  "name": "@marlon-z/wx-mini-commerce",
+  "version": "1.0.0-rc.1",
+  "description": "微信小程序交易、会员和售后模块",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "commonjs",
+  "main": "index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "digest": "node tools/release.js digest"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "order": "order.v1",
+  "payment": "payment.v1",
+  "membership": "member.v1",
+  "admin": "admin.v1",
+  "client": "client.v1",
+  "ledger": "ledger.v2"
+}

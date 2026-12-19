@@ -1,0 +1,33 @@
+# 交易管理与权限
+
+管理云函数通过 [index.js](index.js) 装配。版本取自宿主锁定的商业库版本和构建清单。客户端只使用[管理界面模型](../../admin/README.md)。
+
+```js
+const {createTradeAdmin, createAccess, createAdminGateway} = require('./modules/admin/index')
+const trade = createTradeAdmin({
+  cards: {unlock:{title:'编辑器授权'}},
+  reviewEnabled: false, financeEnabled: false
+})
+const staff = createAccess({services:['order','admin']})
+const handle = createAdminGateway({
+  store, target, runtime, version, modules:{trade,staff}
+})
+```
+
+这里的宿主提供可信依赖。示例只允许读取，关闭核对及财务模块时对应动作不会注册。网关默认禁止写入。启用上述能力时还须按下表提供服务或存储。
+
+| 入口 | 约定 |
+| --- | --- |
+| `createTradeAdmin` | 商品键与订单的 `card` 一致。宿主提供 `title`，可自定 `fallbackTitle` 和 `labels.replaced/start/partial`。核对和财务默认启用。通过 `actions` 暴露动作，宿主聚合查询可调用 `orders.exact` 和 `reports.summary(ctx,p,memberTotals)` |
+| `createAccess` | 固定服务白名单，提供人员预览、授权、审计和部署凭据。只允许负责人管理。不能给自己或负责人改权限。新增和重新授权需核实当前应用内近期身份。部署记录来自同环境私有配置，按服务校验时间、版本和摘要，缺项留空 |
+| `createAdminGateway` | `store` 提供数据库、确定性键函数和文档读取，`target` 固定应用、环境、负责人及集合映射。宿主的 `runtime.allowed` 检查可信应用身份和请求来源，`staff` 重查有效角色，`run` 执行用例。传给 `handle(event,wxContext)` 的第二个参数只取本次平台上下文 |
+| `route` 和 `permissionsFor` | 注册显式角色、函数与读写属性。扩展模块必须包含负责人角色。权限根据当前角色、写开关和注册动作重算。仅负责人和获单独授权的财务能导出。客服只能按完整编号查订单 |
+| 扩展 | 可通过 `member.view` 接入订单展示策略，产品专属能力从 `extend` 注入。每次写入均检查 `writable()`。写用例通过 `ctx.atomic` 落库。仅对宿主已自行保证幂等的外部动作显式配置 `externalActions`，禁止在重试事务内调用外部服务 |
+
+## 交易与恢复
+
+- 请求含 `action`、`payload`、12 至 64 位的 `requestId`，可带当前 `account` 检验账号切换。返回 `{ok,profile,data}` 或 `{ok:false,code,message}`。权限拒绝返回 `DENIED`。写入事务内重新检查角色和写开关，按应用、环境、操作者与请求号核对动作和参数。超时以原请求重试，改动参数后另用新号，同号冲突返回 `CONFLICT`。
+- 订单、支付尝试、已核实交易及退款凭据分开处理。读 `orders/transactions/rights`，与用户端共用 [paymentHistory](../../core/payment-history.js)。兼容历史订单。金额使用人民币分，时间使用 UTC 毫秒。待核实提示不能作为收入，未知时间不能当作当日交易。
+- `orders.check` 登记核对任务，宿主支付用例负责消费。未接入消费者时关闭 `reviewEnabled`。`orders.refund/release` 只登记和关闭退款记录，不向平台发起退款，不改权益。过期订单快照返回 `STALE_ORDER`，先刷新。重复任务和重复登记分别返回 `CHECK_BUSY` 和 `ALREADY_RESERVED`。
+- 管理侧使用私有人员、身份、版本、任务、登记、汇总、账单摘要、操作和审计集合。复用宿主已声明的索引及保留策略。原始账单和完整个人资料不得进入审计。财务比较与导入不会替代平台支付凭据。
+- 在库根目录执行 `node --test tests/admin.test.js`。变更后重建管理服务，修改共用交易投影时重建所有引用者。回退至同一数据契约的已验证包，保留新交易、审计和在途任务。

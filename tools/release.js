@@ -1,0 +1,66 @@
+'use strict'
+// Deterministic source digest. Works with either an unpacked release archive
+// or a Git checkout. No SDK execution, network calls or deployment side effects.
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+const {createHash} = require('node:crypto')
+const {execFileSync} = require('node:child_process')
+const sha=data=>createHash('sha256').update(data).digest('hex')
+const root=path.resolve(__dirname,'..')
+
+function inventory(directory=root) {
+  const files={}
+  function visit(parent){
+    const cwd=path.join(directory,parent)
+    for(const file of fs.readdirSync(cwd).sort()){
+      if(!parent && ['.git','dist','node_modules','.DS_Store'].includes(file))continue
+      const rel=parent?parent+'/'+file:file
+      const target=path.join(directory,rel)
+      const stat=fs.lstatSync(target)
+      assert.ok(!stat.isSymbolicLink() && (stat.isDirectory() || stat.isFile()),'Unexpected entry '+rel)
+      if(stat.isDirectory()) visit(rel)
+      else {
+        assert.ok(/\.(?:js|json|md)$/.test(file)||file==='.gitignore','Unexpected release file '+rel)
+        files[rel]=sha(fs.readFileSync(target))
+      }
+    }
+  }
+  visit('')
+  const pkg=JSON.parse(fs.readFileSync(path.join(directory,'package.json')))
+  const api=JSON.parse(fs.readFileSync(path.join(directory,'contracts/versions.json')))
+  assert.match(pkg.version,/^\d+\.\d+\.\d+(-[\w.-]+)?$/)
+  assert.equal(pkg.private,true)
+  return {name:pkg.name,version:pkg.version,contracts:api,sha256:sha(JSON.stringify(files)),files}
+}
+
+function compare(before,after){
+  const changed=[...new Set([...Object.keys(before.files),...Object.keys(after.files)])]
+    .filter(file=>before.files[file]!==after.files[file]).sort()
+  const client=changed.some(file=>/^(?:client|admin)\/.*\.js$/.test(file))
+  const server=changed.filter(file=>/^(?:modules|adapters|core)\/.*\.js$/.test(file)||file==='client/identifiers.js')
+  const incompatible=Object.keys(before.contracts).filter(id=>before.contracts[id]!==after.contracts[id])
+  return {changed,client,server,incompatible}
+}
+
+function pack(destination){
+  const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim()
+  assert.equal(git('status','--porcelain','--untracked-files=all'),'','Commit a clean revision before packaging')
+  const manifest=inventory()
+  assert.deepEqual(git('ls-files','-z').split('\0').filter(Boolean).sort(),Object.keys(manifest.files).sort())
+  const commit=git('rev-parse','HEAD')
+  fs.mkdirSync(destination,{recursive:true})
+  const out=path.join(destination,'wx-mini-commerce-'+manifest.version+'.tar.gz')
+  const bytes=execFileSync('git',['archive','--format=tar.gz','--prefix=wx-mini-commerce/','HEAD'],{cwd:root})
+  fs.writeFileSync(out,bytes,{flag:'wx'})
+  const record={...manifest,commit,archiveSha256:sha(bytes)}
+  fs.writeFileSync(out+'.json',JSON.stringify(record,null,2)+'\n',{flag:'wx'})
+  return {out,commit,sha256:record.sha256,archiveSha256:record.archiveSha256}
+}
+if(require.main===module){
+  const [action,destination]=process.argv.slice(2)
+  if(action==='digest')console.log(JSON.stringify(inventory(),null,2))
+  else if(action==='pack'&&destination)console.log(JSON.stringify(pack(path.resolve(destination)),null,2))
+  else throw Error('Usage: release.js digest | pack DIRECTORY')
+}
+module.exports={inventory,compare,pack}
