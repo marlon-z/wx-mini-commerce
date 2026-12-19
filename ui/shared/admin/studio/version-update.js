@@ -19,7 +19,7 @@ function taskView(task) {
   if(!task)return null
   const title=known(tasks,task.state)?tasks[task.state]:'状态待核实'
   const mode=task.mode==='cloud'?'仅云端':task.mode==='full'?'完整升级':''
-  return {title,mode,failed:task.state==='failed',message:typeof task.message==='string'?task.message:'',
+  return {title,mode,state:known(tasks,task.state)?task.state:'',failed:task.state==='failed',message:typeof task.message==='string'?task.message:'',
     when:task.at?stamp(task.at):''}
 }
 
