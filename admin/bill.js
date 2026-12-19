@@ -94,10 +94,11 @@ const quote=(value,asId=false)=>{
 }
 function csv(items,format,title='商品') {
   const column = /^[一-龥\w ]{1,32}$/.test(title) ? title : quote(title)
-  const lines=['北京时间,类型,业务单号,商户单号,'+column+',渠道,金额（元）,商品版本']
+  const lines=['入账时间（北京时间）,类型,业务单号,商户单号,'+column+',渠道,金额（元）,商品版本,入账方式']
   for(const r of items) {
-    lines.push([quote(format(r.at)),quote(r.kind==='paid'?'收款':'退款'),quote(r.orderId,true),
-      quote(r.tradeId,true),quote(r.title),quote(r.channelName),quote((r.amount/100).toFixed(2)),quote(r.version||'原版')].join(','))
+    lines.push([quote(format(r.at||r.bookingAt)),quote(r.kind==='paid'?'收款':'退款'),quote(r.orderId,true),
+      quote(r.tradeId,true),quote(r.title),quote(r.channelName),quote((r.amount/100).toFixed(2)),quote(r.version||'原版'),
+      quote(r.manual?'手动入账':'自动入账')].join(','))
   }
   return '\uFEFF'+lines.join('\r\n')
 }

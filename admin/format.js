@@ -10,6 +10,7 @@ const interval=(from,to,first='00:00',last='23:59')=>({
   from:Date.parse(from+'T'+first+':00+08:00'),to:Date.parse(to+'T'+last+':00+08:00')+60000
 })
 
+const receiptTime=row=>row.at||row.bookingAt?time(row.at||row.bookingAt):'时间待核对'
 const signedMoney=(n,refund=false)=>Number.isSafeInteger(n)&&n>0?(refund?'-':'+')+money(n):money(n)
 const cost=g=>({...g,grossText:signedMoney(g.gross),refundText:signedMoney(g.refunds??g.refundAmount,true),netText:money(g.net)})
 function order(o){
@@ -28,13 +29,13 @@ function orderDetail(o,selected,access={permanent:'永久可用',inactive:'无�
       return {...t,focus:selected===t.tradeId,expanded:!!(selected?selected===t.tradeId:!index||p||t.requested),
         amount:p?signedMoney(p.amount):'未确认',refundText:p?signedMoney(p.refundAmount,true):'',issued:time(t.attemptAt),
         taskText:t.checkId?(t.retryAt>Date.now()?'稍后可核对 · '+time(t.retryAt):'待继续核对'):tasks[t.task]||'',reservedText:money(t.reserved),maxText:money(t.maxRefund),
-        paid:p&&time(p.paidAt),parts:p?p.parts.map((r,i)=>({...r,key:i,amountText:signedMoney(r.amount,true),when:r.at?time(r.at):'时间待核对'})):[]}
+        paid:p&&time(p.paidAt),parts:p?p.parts.map((r,i)=>({...r,key:i,amountText:signedMoney(r.amount,true),when:receiptTime(r)})):[]}
     })}
 }
 
 function report(r) {
   return {...cost(r),when:time(r.asOf),reservations:(r.reservations||[]).map(q=>({...q,when:time(q.createdAt),amount:money(q.outstanding)})),byMonth:r.byMonth.map(cost),byDay:r.byDay.map(cost),byCard:r.byCard.map(cost),
-    byChannel:r.byChannel.map(cost),items:r.items.map(i=>({...i,when:i.at?time(i.at):'时间待核对',amountText:money(i.amount)}))}
+    byChannel:r.byChannel.map(cost),items:r.items.map(i=>({...i,when:receiptTime(i),amountText:money(i.amount)}))}
 }
 
 

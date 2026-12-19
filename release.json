@@ -1,13 +1,13 @@
 {
-  "version": "1.3.0",
-  "minimum": "1.2.0",
+  "version": "1.4.0",
+  "minimum": "1.3.0",
   "notes": [
-    "累计收支纳入已确认的未归期款项，按日和按月仍以实际时间为准",
-    "负责人可确认历史核对结果，平台已确认的收退款和金额受保护。宿主新增页面需随小程序提审"
+    "历史收退款按首次人工确认时间计入期间报表，累计金额不重复计算。",
+    "收支明细和导出标注手动入账。管理云函数可先升级，新界面随小程序提审。"
   ],
   "cloud": true,
-  "client": false,
-  "review": false,
+  "client": true,
+  "review": true,
   "compatible": true,
   "migration": false,
   "rollback": true,

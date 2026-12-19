@@ -48,7 +48,13 @@ module.exports = function createTimeReviews(core) {
     const map=new Map()
     for(const ids of split([...new Set(keys)],50)){
       const rows=await query(ctx,'ledger',{kind,appid:ctx.appid,scope:ctx.scope,_id:ctx.db.command.in(ids)},ids.length)
-      for(const r of rows)if(match(ctx,r,r._id))map.set(r._id,r)
+      for(const r of rows)if(match(ctx,r,r._id)){
+        // The ledger's server clock is a booking time, not a payment receipt.
+        // Only old records without a creation time can use their update time.
+        const first=time(r.createdAt??r.updatedAt)
+        const bookingAt=first<=ctx.now?first:0
+        map.set(r._id,{...r,bookingAt})
+      }
     }
     return map
   }
@@ -70,6 +76,13 @@ module.exports = function createTimeReviews(core) {
         }
         if(mark) {
           Object.assign(g,{handled:true,handledAt:mark.updatedAt,canHandle:false})
+          if(mark.bookingAt&&mark.outcome!=='unpaid'){
+            g.bookingAt=mark.bookingAt
+            if(p&&g.kind==='refund'&&mark.mode==='handled'){
+              const part=p.parts.find(r=>r.id===g.id&&r.amount===g.amount&&!r.at)
+              if(part)Object.assign(part,{manual:true,bookingAt:mark.bookingAt})
+            }
+          }
           if(g.kind==='result')Object.assign(g,{outcome:mark.outcome,allowed:[mark.outcome],
             refundAmount:mark.refundAmount,canDate:mark.outcome==='refunded'&&!mark.at,at:mark.at})
         }

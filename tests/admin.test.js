@@ -206,3 +206,50 @@ test('only ambiguous single-trade history allows an operator to select a financi
     {refundAmount:200},{state:'closed'},{reviewReason:'PAYMENT_DELIVERY_CONFLICT'}])
     assert.ok(!t.reviews.unresolved(context,{...row,...patch}))
 })
+
+test('manual booking uses the original ledger timestamp, not an invented platform date',async()=>{
+  const trade=createTradeAdmin({cards:{unlock:{title:'单项授权'}},timeReviews:true})
+  const row={_id:'M'+'b'.repeat(30),env,appid,openid:'holder_example_1',state:'refunded',
+    createdAt:now-60000,paidAt:now-50000,platformId:'proof',price:600,refundId:'refund01'}
+  const p=trade.core.receipts(row)[0]
+  const [gap]=trade.reviews.gaps(context,row,p,true)
+  const mark={_id:gap.key,scope,appid,orderId:row._id,tradeId:p.tradeId,kind:'timeReview',event:'refund',
+    amount:600,mode:'handled',at:0,createdAt:now-2000,updatedAt:now-1000}
+  const ctx={...context,db:{command:{in:x=>x}},collection:name=>{
+    assert.equal(name,'ledger')
+    return {where(){return this},limit(){return this},async get(){return {data:[{...mark}]}}}
+  }}
+  const read=async()=>{
+    const [receipt]=trade.core.receipts(row)
+    const detail=await trade.reviews.decorate(ctx,row,[receipt],new Map())
+    return {part:receipt.parts[0],gap:detail.get(row._id)[0]}
+  }
+  const r=await read()
+  assert.equal(r.part.at,0)
+  assert.equal(r.part.bookingAt,now-2000)
+  assert.equal(r.part.manual,true)
+  assert.equal(r.gap.bookingAt,now-2000)
+  assert.equal(row.refundedAt,undefined)
+  mark.createdAt=now+1000
+  assert.ok(!(await read()).part.bookingAt)
+  delete mark.createdAt
+  assert.equal((await read()).part.bookingAt,now-1000)
+  delete mark.updatedAt
+  assert.ok(!(await read()).part.bookingAt)
+  mark.createdAt=now-2000
+  mark.appid='foreign'
+  assert.ok(!(await read()).part.bookingAt)
+})
+
+test('manual entries keep the booking date in reports and CSV without impersonating platform bills',()=>{
+  const entry={id:'a',kind:'refund',amount:300,at:0,bookingAt:now,manual:true,tradeId,orderId,title:'商品',channelName:'微信'}
+  const view=format.report({items:[entry],byDay:[],byMonth:[],byChannel:[],byCard:[]})
+  assert.equal(view.items[0].when,format.time(now))
+  assert.equal(view.items[0].at,0)
+  assert.match(bill.csv([entry],format.time),/2026-01-01 10:00.*手动入账/)
+  const local={events:[entry]}
+  assert.deepEqual(kit.reports.compare(context,[],local).differences,[])
+  const platform=kit.reports.normalize(context,[{tradeId,refund:300,currency:'CNY'}])
+  assert.equal(kit.reports.compare(context,platform,local).differences[0].kind,'missing')
+  assert.deepEqual(kit.reports.compare(context,platform,{events:[{...entry,at:now,bookingAt:undefined}]}).differences,[])
+})

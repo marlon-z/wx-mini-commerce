@@ -2,8 +2,8 @@
 const rollup = require('./admin-rollup')
 
 // The same compact, masked statements drive the dashboard, reports and bill
-// comparison. A missing date excludes a receipt from dated statements only.
-// Financial decisions never act as a platform payment or delivery receipt.
+// comparison. A manual booking has its own accounting date. It never supplies
+// a platform timestamp or a payment or delivery receipt.
 module.exports = function createAdminReports(core,reviews) {
   const { range,day,query,requireRole,time,refId,goodFee,nextToken,tradeIds,attempts,receipts,orderView,belongs,mask,reason,orderNumber }=core
   const inPeriod=(t,p)=>t>=p.from&&t<p.to
@@ -14,7 +14,8 @@ module.exports = function createAdminReports(core,reviews) {
     else {bucket.refunds+=event.amount;bucket.returns++}
     bucket.net=bucket.gross-bucket.refunds
   }
-  const sort=(a,b)=>b.at-a.at || a.id.localeCompare(b.id)
+  const booked=e=>e.at||e.bookingAt||0
+  const sort=(a,b)=>booked(b)-booked(a) || a.id.localeCompare(b.id)
   const fields='_id appid env openid createdAt updatedAt hidden protocol cardId days price productId productVersion activeTradeId tradeIds payments paidCount paidTradeId platformId paidAt transactionId paymentVerifiedAt startsAt refundAmount refundId refundedAt refunds refundDates refundStatus pendingRefund submittedAt needsDeliveryAck awaitingTradeIds reviewReason state nextCheckAt expiresAt closedAt closeReason openTradeIds cancelVerifiedAt partialRefund orderType refundLeftFee'
   function rangeFilter(ctx,period){
     // All time is a separate selection: it is never the sum of date filters.
@@ -25,13 +26,36 @@ module.exports = function createAdminReports(core,reviews) {
     const missing=cmd.or([{refundAmount:cmd.gt(0)},{state:'refunded'}])
     // Older clients update the refund total and updatedAt but can leave an earlier
     // refundTimesComplete flag in place. Recheck those orders in the same query,
-    // including late writes after the period. Only receipt dates book money.
+    // including late writes after the period.
     const uncertain=cmd.exists?cmd.or([{refundTimesComplete:false},{refundTimesComplete:cmd.exists(false)},
       {updatedAt:cmd.gte(period.from)},{updatedAt:cmd.exists(false)}]):null
     const legacy=uncertain?cmd.and([older,missing,uncertain]):cmd.and([older,missing])
     const history=reviews?[cmd.and([older,{reviewReason:cmd.in(['PAYMENT_RECORD_MISSING','RECONCILIATION_REQUIRED'])}])]:[]
+    if(reviews&&cmd.exists)history.push(cmd.and([older,{state:cmd.in(['refunded','delivered'])},
+      cmd.or([{paidAt:cmd.exists(false)},{paidAt:0}])]))
     return cmd.and([{appid:ctx.appid,env:0},cmd.or([...history,{createdAt:between()},{paidAt:between()},
       {'payments.paidAt':between()},{'refundDates.at':between()},{refundedAt:between()},legacy])])
+  }
+  // A review can book an old order without touching the order's updatedAt.
+  // Read only candidate IDs; receipt binding and deduplication still run on
+  // the original orders. A full page falls back to the bounded order rollup.
+  async function includeReviews(ctx,period,filter,since){
+    if(!reviews||period.lifetime)return filter
+    const cmd=ctx.db.command
+    const between=()=>cmd.gte(period.from).and(cmd.lt(period.to))
+    const scope={kind:'timeReview',appid:ctx.appid,scope:ctx.scope}
+    const dates=cmd.or([{createdAt:between()},{updatedAt:between()},{at:between()}])
+    const where=cmd.and([scope,dates,...(since?[{updatedAt:cmd.gte(since)}]:[])])
+    const rows=await query(ctx,'ledger',where,100,[],'orderId')
+    if(!rows.length)return filter
+    const ids=[...new Set(rows.map(r=>r.orderId).filter(orderNumber))]
+    if(!ids.length&&rows.length<100)return filter
+    const extra=rows.length===100
+      ?cmd.and([{createdAt:cmd.lt(period.to)},cmd.or([{state:'refunded'},{refundAmount:cmd.gt(0)},
+        {state:'delivered',paidAt:0},...(cmd.exists?[{state:'delivered',paidAt:cmd.exists(false)}]:[]),
+        {reviewReason:cmd.in(['PAYMENT_RECORD_MISSING','RECONCILIATION_REQUIRED'])}])])
+      :{_id:cmd.in(ids)}
+    return cmd.or([filter,cmd.and([{appid:ctx.appid,env:0},extra])])
   }
   const hashRef=(ctx,field,value)=>value?ctx.key('bill-reference',field,value):''
   function compact(ctx,o,map) {
@@ -51,19 +75,20 @@ module.exports = function createAdminReports(core,reviews) {
     })
     const open=reviews?.unresolved(ctx,o)
     return {id:o._id,...(open?{unresolved:open.key,quote:open.amount}:{}),createdAt:v.createdAt,version:o.productVersion||0,attempts:tradeIds(o).length,card:v.card,
-      title:v.title,subject:ps.length?ctx.key('payer',v.subject):'',anomalies:v.anomalies,ps}
+      title:v.title,subject:ps.length||open?ctx.key('payer',v.subject):'',anomalies:v.anomalies,ps}
   }
   function financial(ctx,period){
     return {kind:period.lifetime?'lifetime':'finance',
-      key:period.lifetime?'all-receipts-v1':period.from+'-'+period.to+(reviews?'-receipt-review-v2':'-refund-v2'),
+      key:period.lifetime?'all-receipts-v1':period.from+'-'+period.to+(reviews?'-receipt-review-v3':'-refund-v2'),
       label:period.lifetime?'累计收支汇总':'交易日汇总',
       async changes(since) {
         const cmd=ctx.db.command
         const changed=cmd.or([{updatedAt:cmd.gt(since)},{createdAt:cmd.gt(since)},{paidAt:cmd.gt(since)},
           {'payments.paidAt':cmd.gt(since)},{'refundDates.at':cmd.gt(since)}])
-        return this.page(null,false,cmd.and([rangeFilter(ctx,period),changed]))
+        return this.page(null,false,cmd.and([rangeFilter(ctx,period),changed]),since)
       },
-      async page(cursor,preview=false,where=rangeFilter(ctx,period)) {
+      async page(cursor,preview=false,filter=rangeFilter(ctx,period),since) {
+        const where=await includeReviews(ctx,period,filter,since)
         const selected=await rollup.page(ctx,'orders',where,cursor,fields)
         let weight=0,stop=0
         for(const o of selected.rows){
@@ -141,7 +166,9 @@ module.exports = function createAdminReports(core,reviews) {
     const events=[],unknown=[],handled=[],pending=Object.keys(anomalies).map(filter=>({filter,count:0,title:anomalies[filter],section:'orders'}))
     const byDay={},byChannel={},byCard={},byMonth={}
     function recordDated(event,view){
-      const {at}=event
+      const at=booked(event)
+      if(!time(at)||!inPeriod(at,period))return false
+      if(event.kind==='paid')payers.add(view.subject)
       events.push(event)
       increment(totals,event)
       const when=day(at)
@@ -150,11 +177,13 @@ module.exports = function createAdminReports(core,reviews) {
         if(!group[label])group[label]={label,...stats()}
         increment(group[label],event)
       }
+      return true
     }
     let conflicts=0
     for(const o of orders) {
       const view=o
       const inBatch=!cumulative&&inPeriod(o.createdAt,period)
+      let converted=false
       // Manual history is eligible only in the absence of any definitive
       // platform outcome. Receiving one removes this key from the projection.
       if(o.unresolved){
@@ -172,15 +201,18 @@ module.exports = function createAdminReports(core,reviews) {
             refundAmount:decision?.refundAmount||0,handled:!!decision}
           if(!decision)unknown.push(row)
           else handled.push(row)
-          if(decision?.outcome==='refunded'&&time(decision.at)&&inPeriod(decision.at,period)) {
-            const e={...row,kind:'refund',manual:true,amount:decision.refundAmount,at:decision.at,
-              id:o.unresolved+'-refund',handled:false,refundId:'',platformId:'',transactionId:'',card:o.card}
-            recordDated(e,o)
+          if(decision&&decision.outcome!=='unpaid'){
+            const payment={...row,kind:'paid',manual:true,bookingAt:decision.bookingAt,
+              id:o.unresolved+'-paid',handled:false,refundId:'',platformId:'',transactionId:'',card:o.card}
+            converted=recordDated(payment,o)
+            if(decision.outcome==='refunded'){
+              recordDated({...payment,id:o.unresolved+'-refund',kind:'refund',amount:decision.refundAmount,
+                at:decision.at,bookingAt:decision.at||decision.bookingAt},o)
+            }
           }
         }
       }
       if(inBatch){totals.orders++;totals.attempts+=o.attempts}
-      let converted=false
       if(inBatch)for(const row of pending)if(view.anomalies.includes(row.filter))row.count++
       for(const p of o.ps){
         if(p.conflict || seen.has(p.platformId) || p.transactionId&&seenTx.has(p.transactionId)){conflicts++;continue}
@@ -196,13 +228,11 @@ module.exports = function createAdminReports(core,reviews) {
             channel:p.channel,channelName:p.channelName,platformId:p.platformId,transactionId:p.transactionId,tradeId:p.tradeId}
           if(manual)event.manual=true
           if(!time(at)){
-            if(mark?.mode==='handled')handled.push({...event,handled:true,outcome:kind==='paid'?'paid':'refunded'})
-            else unknown.push(event)
-            return
+            if(mark?.mode!=='handled'){unknown.push(event);return}
+            if(mark.bookingAt)Object.assign(event,{manual:true,bookingAt:mark.bookingAt})
+            handled.push({...event,handled:true,outcome:kind==='paid'?'paid':'refunded'})
           }
-          if(!inPeriod(at,period))return
-          if(kind==='paid'){payers.add(view.subject);converted=true}
-          recordDated(event,view)
+          if(recordDated(event,view)&&kind==='paid')converted=true
         }
         record('paid',p.amount,p.paidAt,'','',p.gap)
         for(const part of p.parts) {
@@ -282,8 +312,9 @@ module.exports = function createAdminReports(core,reviews) {
     const key=ctx.key('finance',ctx.actorId,period.from,period.to,type)
     ctx.audit({targetId:key,summary:(authorized?'导出脱敏明细':'查看收支明细')+' · '+day(period.from)+' 至 '+day(period.to-1),reason:authorized?reason(ctx,p):''})
     if(authorized && (type==='unknown'||type==='handled'||result.truncated||rows.length>500))ctx.fail('EXPORT_LIMIT','请选择时间明确且不超过 500 条的完整明细')
-    const visible=rows.map(({orderId,id,kind,title,channelName,amount,at,tradeId,version,display,manual,handled:done,outcome,refundAmount})=>({
-      orderId,id:ctx.key(id),kind,title,channelName,amount,at,version,tradeId,refundId:display,...(kind==='result'?{outcome,refundAmount}:outcome?{outcome}:{}),...(manual?{manual:true}:{}),...(done?{handled:true}:{})}))
+    const visible=rows.map(({orderId,id,kind,title,channelName,amount,at,bookingAt,tradeId,version,display,manual,handled:done,outcome,refundAmount})=>({
+      orderId,id:ctx.key(id),kind,title,channelName,amount,at,version,tradeId,refundId:display,...(kind==='result'?{outcome,refundAmount}:outcome?{outcome}:{}),
+      ...(manual?{manual:true}:{}),...(bookingAt?{bookingAt}:{}),...(done?{handled:true}:{})}))
     const page=authorized?{items:visible}:nextToken(ctx,visible,p.cursor,key)
     const follow=p.section==='refunds'&&!authorized&&!p.cursor?await reservations(ctx):{}
     return {...result,...page,...follow,...period,type,unknownCount:unknown.length,handledCount:handled.length,coverage:events.length}
@@ -337,7 +368,9 @@ module.exports = function createAdminReports(core,reviews) {
         issues.add(key)
       }
     }
-    for(const event of local.events){
+    // A booking day cannot be matched as if it were a bank settlement day.
+    const dated=local.events.filter(e=>!e.manual||time(e.at))
+    for(const event of dated){
       for(const k of ['tradeId','platformId','transactionId','refundId'])if(event[k]){
         const ref=k+':'+event[k]
         if(!refs.has(ref))refs.set(ref,[])
@@ -384,7 +417,7 @@ module.exports = function createAdminReports(core,reviews) {
         issue('fee',row,'手续费、退款与结算金额不平',orderId)
       }
     }
-    for(const e of local.events)if(!used.has(e.id))issue('local-'+e.kind,e,'本地有'+(e.kind==='paid'?'收款':'退款')+'，平台期间未匹配',e.orderId)
+    for(const e of dated)if(!used.has(e.id))issue('local-'+e.kind,e,'本地有'+(e.kind==='paid'?'收款':'退款')+'，平台期间未匹配',e.orderId)
     return {differences,feeStats,lines}
   }
   async function bill(ctx,p) {
