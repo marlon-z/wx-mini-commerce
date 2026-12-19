@@ -45,7 +45,7 @@ function updateActions(access,services,remote=dispatcher) {
       if(checking(ctx,row)||['queued','running'].includes(row?.task?.state))ctx.fail('PENDING_CI','已有任务执行中')
       // Do not lose a pending client release on a second check.
       if(['ready','deployed'].includes(row?.task?.state)&&row.releases?.some(s=>s.review)&&
-         row.remote?.client!==row.target)ctx.fail('REVIEW_PENDING','请先核对待发布客户端')
+         (row.target!==ctx.commerce.version||process.env.COMMERCE_RELEASED_CLIENT!==row.target))ctx.fail('REVIEW_PENDING','请先核对待发布客户端')
       const probe={id,at:ctx.now,actor:ctx.actorId,base:ctx.commerce.version,baseSha256:ctx.commerce.sha256}
       ctx.audit({targetId:id,summary:'商业系统 '+probe.base,reason:'检查商业系统更新'})
       const ref=ctx.ref('configs',document,tx)
@@ -112,7 +112,7 @@ function updateActions(access,services,remote=dispatcher) {
       return {...result,...assessUpdate({current:target,target,releases:[]})}
     }
     if (!snapshot && ['direct','review'].includes(verdict.level) && (!task || retryable.includes(task.state))) {
-      if(row.remote&&!remote())verdict.reasons.push('未配置远程更新')
+      if(!!row.remote!==!!remote())verdict.reasons.push('请重新检查更新')
       else if (digest(row.artifacts)) {
         result.planId=planId
         result.canRequest=true
@@ -134,9 +134,14 @@ function updateActions(access,services,remote=dispatcher) {
     if(remote()) {
       update.remote=true
       update.checking=checking(ctx,row)
-      if(update.checking||row?.probe) {
+      if(row?.remote?.skipped?.length && update.level==='current' &&
+          /^v\d+\.\d+\.\d+$/.test(row.remote.skipped[0])){
+        update.level='blocked'
+        update.reasons=['新版 '+row.remote.skipped[0]+' 需要适配后再升级']
+      }
+      if(update.checking||row?.probe||row?.checkFailure) {
         update.level='unknown'
-        update.reasons=[update.checking?'正在检查更新':'检查超时，请重新检查']
+        update.reasons=[update.checking?'正在检查更新':row?.probe?'检查超时，请重新检查':'本次检查未完成，请重试']
         update.canRequest=false
         update.planId=''
       }
@@ -159,7 +164,7 @@ function updateActions(access,services,remote=dispatcher) {
       if (cancel) {
         if (!proposal.canCancel) invalidPlan(ctx)
       } else {
-        if (!proposal.canRequest || row.probe || (!!row.remote!==!!send)) invalidPlan(ctx)
+        if (!proposal.canRequest || row.probe || row.checkFailure || (!!row.remote!==!!send)) invalidPlan(ctx)
         if (p.mode==='cloud' && !(proposal.level==='review' && proposal.cloudOnly &&
             proposal.cloud && proposal.compatible)) invalidPlan(ctx)
       }

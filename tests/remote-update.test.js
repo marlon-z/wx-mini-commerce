@@ -110,3 +110,21 @@ test('lost dispatch response retains one queued request; backend does not expose
   await assert.rejects(act,{code:'STALE'})
   assert.equal(calls.length,1)
 })
+test('a failed check is not presented as an actionable or current plan',async()=>{
+  const f=fixture()
+  f.set({...proposal(),checkFailure:true})
+  assert.equal((await f.version()).level,'unknown')
+  await assert.rejects(f.run('update',{planId:f.get().planId,mode:'full'}))
+  await f.run('check')
+  assert.equal((await f.version()).checking,true)
+})
+test('a newly published incompatible release cannot be silently shown as up-to-date',async()=>{
+  const f=fixture()
+  f.set({...proposal(),target:pin.version,sha256:pin.sha256,releases:[],
+    diff:{client:false,server:[],services:[],unregistered:[],incompatible:[]},
+    remote:{client:pin.version,host:'a'.repeat(40),skipped:['v2.0.0']}})
+  const v=await f.version()
+  assert.equal(v.level,'blocked')
+  assert.equal(v.canRequest,false)
+  assert.match(v.reasons[0],/2\.0\.0/)
+})
