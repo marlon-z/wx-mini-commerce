@@ -15,6 +15,8 @@ node --test tests/benefits-buyout.test.js
 | [provider.js](provider.js) | 使用正式签名和通知解析逻辑，以固定的离线传输函数替换外部网络。仅在内存中生成临时凭据及平台结果 |
 | [memory.js](memory.js) | 使用独立的内存事务模拟私有存储。只允许商品、订单、交易和权益四类数据。任一步骤失败，整笔回滚 |
 
+接入订单详情时，通过 `createTradeAdmin({cards, accessForOrder: buyout.accessForOrder})` 查询这本书当前是否在书架上。图册部分退款后显示永久可用，全退且没有其他有效授权后显示无有效权益。乐谱的购买不会影响图册。详见[管理端回归](../../tests/admin-entitlements.test.js)。
+
 示例不连接线上服务、不加载支付密钥、不发起真实退款。示例的 `deliver` 和 `refund` 只生成模拟的结果通知，不得注册为客户端或云函数接口。
 
 正式接入时单独保留商品历史映射。将所有有效历史绑定传给 `makeGrant`，让已下架商品的迟付仍能按下单时的商品发放。在售列表只负责签发新订单。

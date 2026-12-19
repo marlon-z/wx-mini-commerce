@@ -19,7 +19,7 @@ function route(roles,run,write=false) {
 
 // Compiled once per application; the caller identity lives in ctx exclusively.
 // A product may omit the entire staff, finance or review surface.
-function createTradeAdmin({cards, fallbackTitle='商品', labels={}, financeEnabled=true, reviewEnabled=true}) {
+function createTradeAdmin({cards, fallbackTitle='商品', labels={}, financeEnabled=true, reviewEnabled=true, accessForOrder}) {
   if (!cards || typeof cards!=='object' || Array.isArray(cards) ||
       !Object.values(cards).every(card=>typeof card?.title==='string' && card.title.trim())) {
     throw Error('Invalid catalog')
@@ -27,7 +27,7 @@ function createTradeAdmin({cards, fallbackTitle='商品', labels={}, financeEnab
   const core = createTradeCore({cards, fallbackTitle})
   const orders = createOrders(core,{
     replaced:'换购其他商品',start:'权益起算',partial:'',...labels
-  })
+  },accessForOrder)
   const reports = createReports(core)
   const actions = {
     'orders.list': route(trade,orders.list),

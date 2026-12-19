@@ -1,7 +1,7 @@
 'use strict'
 const { validTradeId } = require('../../core/order-ids')
 
-module.exports = function createAdminOrders(core,copy) {
+module.exports = function createAdminOrders(core,copy,accessForOrder) {
   const { belongs, refId, orderNumber, validUser, query, range, requireRole, attempts, isBound, tradeIds,
     attemptKey, receipts, orderView, rawPayments, versionOf, time, reason, money, fee, cards } = core
 
@@ -182,6 +182,24 @@ module.exports = function createAdminOrders(core,copy) {
 
   const pendingId = (ctx,id,t)=>ctx.key('refund-case',id,t)
   const taskId = (ctx,id,t)=>ctx.key('last-check',id,t)
+  // Current access may come from a different settled order for this item.
+  // A read policy cannot change the charge, refund or the original grant.
+  if(accessForOrder!==undefined && typeof accessForOrder!=='function')throw Error('INVALID_ACCESS_POLICY')
+  function accessView(ctx,order,rights) {
+    if(ctx.role==='finance')return null
+    if(!accessForOrder) {
+      const active=!!rights&&(rights.permanent||rights.expiresAt>ctx.now)
+      return {active,permanent:!!rights?.permanent,expiresAt:time(rights?.expiresAt)}
+    }
+    const state=accessForOrder({order,rights,now:ctx.now})
+    if(state===null)return null
+    if(!state || typeof state!=='object' || Array.isArray(state) || typeof state.then==='function' ||
+        (state.permanent===undefined && state.expiresAt===undefined) ||
+        (state.permanent!==undefined && typeof state.permanent!=='boolean') ||
+        (state.expiresAt!==undefined && state.expiresAt!==0 && !time(state.expiresAt)))throw Error('INVALID_ACCESS_POLICY')
+    const permanent=state.permanent===true,expiresAt=time(state.expiresAt)
+    return {active:permanent||expiresAt>ctx.now,permanent,expiresAt}
+  }
   async function details(ctx,p) {
     const order=await getOrder(ctx,p.orderId)
     const id=order._id,subject=ctx.key(order.openid), trades=tradeIds(order), cmd=ctx.db.command
@@ -234,11 +252,10 @@ module.exports = function createAdminOrders(core,copy) {
           charge?.channel==='wx'?'负责人在微信公众平台的虚拟支付订单中办理，返回此处核对结果。':
             '原记录缺少渠道，先核实原付款与渠道，再到对应平台办理。'}
     })
-    const active=!!rights&&(rights.permanent||rights.expiresAt>ctx.now)
     return {...view, days:order.days, productId:order.productId, nextCheckAt:time(order.nextCheckAt), updatedAt:time(order.updatedAt),
       expiresAt:time(order.expiresAt),closeReason:closeReasons[order.closeReason]||'',review:reviews[order.reviewReason]||(order.reviewReason?'待复核':''),
       submitted:!!order.submittedAt,watchUntil:time(order.watchUntil),trades:details,events:timeline.sort((a,b)=>a.at-b.at),
-      access:ctx.role==='finance'?null:{active,permanent:!!rights?.permanent,expiresAt:time(rights?.expiresAt)},
+      access:accessView(ctx,order,rights),
       related:ctx.role==='support'?[]:links.map(item=>({id:item.orderId===id?item.sourceId:item.orderId, label:item.orderId===id?'原订单':'换购订单'})).filter(x=>orderNumber(x.id)),
       response:'这笔'+view.title+'订单'+(view.gross?'实收 '+money(view.gross)+(view.refundAmount?'，已退 '+money(view.refundAmount):''):'暂未核实到付款成功记录')+
         '。当前状态为「'+view.statusText+'」。'+(view.partial?copy.partial:'') }

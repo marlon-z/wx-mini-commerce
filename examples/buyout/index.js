@@ -31,6 +31,9 @@ const buyout = Object.freeze({
   },
   // Keep historical bindings even after products leave the sellable catalog.
   grant: makeGrant(books),
+  accessForOrder({ order, rights }) {
+    return { permanent: Array.isArray(rights?.shelf) && rights.shelf.includes(order.cardId) }
+  },
   recalculate(grants) {
     return { shelf: [...new Set(grants.map(grant => grant.item))].sort() }
   },

@@ -6,6 +6,7 @@
 const {createTradeAdmin, createAccess, createAdminGateway} = require('./modules/admin/index')
 const trade = createTradeAdmin({
   cards: {unlock:{title:'编辑器授权'}},
+  accessForOrder: ({ order, rights }) => ({permanent: rights?.items?.includes(order.cardId) === true}),
   reviewEnabled: false, financeEnabled: false
 })
 const staff = createAccess({services:['order','admin']})
@@ -23,6 +24,12 @@ const handle = createAdminGateway({
 | `createAdminGateway` | `store` 提供数据库、确定性键函数和文档读取，`target` 固定应用、环境、负责人及集合映射。宿主的 `runtime.allowed` 检查可信应用身份和请求来源，`staff` 重查有效角色，`run` 执行用例。传给 `handle(event,wxContext)` 的第二个参数只取本次平台上下文 |
 | `route` 和 `permissionsFor` | 注册显式角色、函数与读写属性。扩展模块必须包含负责人角色。权限根据当前角色、写开关和注册动作重算。仅负责人和获单独授权的财务能导出。客服只能按完整编号查订单 |
 | 扩展 | 可通过 `member.view` 接入订单展示策略，产品专属能力从 `extend` 注入。每次写入均检查 `writable()`。写用例通过 `ctx.atomic` 落库。仅对宿主已自行保证幂等的外部动作显式配置 `externalActions`，禁止在重试事务内调用外部服务 |
+
+## 订单当前权益
+
+会员项目省略 `accessForOrder`，仍按账号的永久标记和到期时间展示。单项授权项目传入同步纯函数 `accessForOrder({order, rights, now})`。以服务端读出的商品和权益为准，权益记录可能为空。返回 `{permanent: true}` 表示该项长期有效，`{permanent: false}` 表示该项不可用，限期授权返回 `{expiresAt: 毫秒时间戳}`。缺少判断依据时返回 `null` 隐藏当前权益。结果格式不合法会报 `INVALID_ACCESS_POLICY`。
+
+财务角色不会读取权益或调用策略。其他角色仅返回 active、permanent、expiresAt。只读取已加载的订单及权益快照，不访问外部资源，不写数据。当前商品的访问权限和原交易的退款结果分别展示。另一笔付款仍覆盖同一商品时，已退订单与仍可使用的商品可以同时存在。
 
 ## 交易与恢复
 
