@@ -14,7 +14,7 @@ function assemble(directory,{appid='touristappid',projectname='通用商业系�
   materialize(app,collect({standalone:true}))
   write('miniprogram/'+buildInfo,'module.exports = '+JSON.stringify({build:version,kitVersion:manifest.version})+'\n')
   const pages=validate(app)
-  require('./server-package').assemble(path.join(target,'cloudfunctions'))
+  require('./server-package').assemble(path.join(target,'cloudfunctions'),{appid,version})
   write('project.config.json',JSON.stringify({appid,projectname,compileType:'miniprogram',miniprogramRoot:'miniprogram/',
     cloudfunctionRoot:'cloudfunctions/',setting:{es6:true,enhance:true,postcss:true,minified:true,ignoreUploadUnusedFiles:false}},null,2)+'\n')
   return {directory:target,kitVersion:manifest.version,sha256:manifest.sha256,pages}

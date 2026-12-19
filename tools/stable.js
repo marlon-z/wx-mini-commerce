@@ -34,4 +34,15 @@ async function selectStable({current,releases,plan}){
   }
   return {tag:null,skipped}
 }
-module.exports={publishedTags,selectStable}
+function verifyRelease(release,identity){
+  assert.equal(publishedTags([release])[0],'v'+identity.version,'Not a published stable release')
+  assert.match(identity.sha256,/^[0-9a-f]{64}$/)
+  assert.match(identity.commit,/^[0-9a-f]{40}$/)
+  const body=String(release.body||'').split(/\r?\n/)
+  for(const key of ['commit','sha256']){
+    const prefix='commerce-'+key+': '
+    assert.deepEqual(body.filter(s=>s.startsWith(prefix)),[prefix+identity[key]],'Unconfirmed release '+key)
+  }
+  return true
+}
+module.exports={publishedTags,selectStable,verifyRelease}

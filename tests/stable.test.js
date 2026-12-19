@@ -30,3 +30,14 @@ test('a published but incompatible version requires explicit adaptation',async()
   assert.equal(result.tag,null)
   assert.equal(result.skipped.length,1)
 })
+
+test('release evidence binds the exact commit and the content digest',()=>{
+  const {verifyRelease}=require('../tools/stable')
+  const meta={version:'1.5.0',sha256:'a'.repeat(64),commit:'d'.repeat(40)}
+  const item=release('v1.5.0',{body:'commerce-commit: '+meta.commit+'\r\ncommerce-sha256: '+meta.sha256})
+  assert.equal(verifyRelease(item,meta),true)
+  for(const invalid of [{draft:true},{prerelease:true},{body:item.body+'\ncommerce-commit: '+meta.commit},
+    {body:item.body.replace('ddd','eee')},{tag_name:'v1.5.1'},{body:''}]){
+    assert.throws(()=>verifyRelease({...item,...invalid},meta))
+  }
+})
