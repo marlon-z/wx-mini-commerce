@@ -1,0 +1,134 @@
+# Install in a host repository only after configuring protected Environments.
+# Both jobs must independently pin the reviewed host commit. No self-hosted runner.
+name: Commerce upgrade
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        type: choice
+        required: true
+        options: [dev, live]
+      operation:
+        type: choice
+        required: true
+        options: [check, execute]
+      id:
+        type: string
+        required: true
+      base:
+        type: string
+        required: true
+      baseHash:
+        type: string
+        required: true
+      target:
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: commerce-${{ github.repository }}-${{ inputs.scope }}
+  cancel-in-progress: false
+env:
+  COMMERCE_SCOPE: ${{ inputs.scope }}
+  COMMERCE_TASK: ${{ inputs.id }}
+  COMMERCE_OPERATION: ${{ inputs.operation }}
+  COMMERCE_BASE: ${{ inputs.base }}
+  COMMERCE_BASE_HASH: ${{ inputs.baseHash }}
+  COMMERCE_TARGET: ${{ inputs.target }}
+  COMMERCE_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+jobs:
+  build:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (inputs.scope == 'dev' || inputs.scope == 'live')
+    runs-on: ubuntu-24.04
+    environment: commerce-build-${{ inputs.scope }}
+    timeout-minutes: 14
+    steps:
+      - name: Require an approved host
+        env:
+          PIN: ${{ vars.COMMERCE_HOST_COMMIT }}
+        run: '[[ "$PIN" =~ ^[a-f0-9]{40}$ ]]'
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ vars.COMMERCE_HOST_COMMIT }}
+          fetch-depth: 0
+          submodules: true
+          token: ${{ secrets.COMMERCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Read trusted catalog
+        env:
+          COMMERCE_HOST_COMMIT: ${{ vars.COMMERCE_HOST_COMMIT }}
+          COMMERCE_RUN_SCOPE: ${{ vars.COMMERCE_RUN_SCOPE }}
+          COMMERCE_REPOSITORY: ${{ vars.COMMERCE_REPOSITORY }}
+          COMMERCE_ENV_ID: ${{ vars.COMMERCE_ENV_ID }}
+          COMMERCE_ENABLE: ${{ vars.COMMERCE_ENABLE }}
+          COMMERCE_OWNER_DIGEST: ${{ secrets.COMMERCE_OWNER_DIGEST }}
+          COMMERCE_READ_TOKEN: ${{ secrets.COMMERCE_READ_TOKEN }}
+        run: node scripts/commerce-remote-build.js catalog
+      - name: Install host dependencies
+        run: node scripts/commerce-remote-build.js dependencies
+      - name: Build and verify without deployment credentials
+        env:
+          COMMERCE_HOST_COMMIT: ${{ vars.COMMERCE_HOST_COMMIT }}
+          COMMERCE_RUN_SCOPE: ${{ vars.COMMERCE_RUN_SCOPE }}
+          COMMERCE_REPOSITORY: ${{ vars.COMMERCE_REPOSITORY }}
+          COMMERCE_ENV_ID: ${{ vars.COMMERCE_ENV_ID }}
+          COMMERCE_ENABLE: ${{ vars.COMMERCE_ENABLE }}
+          COMMERCE_OWNER_DIGEST: ${{ secrets.COMMERCE_OWNER_DIGEST }}
+          COMMERCE_DEV_BUCKET: ${{ secrets.COMMERCE_DEV_BUCKET }}
+        run: node scripts/commerce-remote-build.js build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: commerce-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/commerce-bundle
+          retention-days: 3
+          if-no-files-found: error
+  release:
+    if: always() && !cancelled() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (inputs.scope == 'dev' || inputs.scope == 'live')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    environment: commerce-release-${{ inputs.scope }}
+    steps:
+      - name: Require an approved host
+        env:
+          PIN: ${{ vars.COMMERCE_HOST_COMMIT }}
+        run: '[[ "$PIN" =~ ^[a-f0-9]{40}$ ]]'
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ vars.COMMERCE_HOST_COMMIT }}
+          submodules: true
+          token: ${{ secrets.COMMERCE_READ_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install pinned CloudBase CLI
+        run: npm install --global --ignore-scripts --no-audit --no-fund @cloudbase/cli@3.10.0
+      - if: needs.build.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: commerce-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/commerce-bundle
+      - name: Verify owner, task, seal and cloud readback
+        env:
+          COMMERCE_HOST_COMMIT: ${{ vars.COMMERCE_HOST_COMMIT }}
+          COMMERCE_RUN_SCOPE: ${{ vars.COMMERCE_RUN_SCOPE }}
+          COMMERCE_REPOSITORY: ${{ vars.COMMERCE_REPOSITORY }}
+          COMMERCE_ENV_ID: ${{ vars.COMMERCE_ENV_ID }}
+          COMMERCE_ENABLE: ${{ vars.COMMERCE_ENABLE }}
+          COMMERCE_OWNER_DIGEST: ${{ secrets.COMMERCE_OWNER_DIGEST }}
+          TENCENTCLOUD_SECRETID: ${{ secrets.TENCENTCLOUD_SECRETID }}
+          TENCENTCLOUD_SECRETKEY: ${{ secrets.TENCENTCLOUD_SECRETKEY }}
+          TENCENTCLOUD_SESSIONTOKEN: ${{ secrets.TENCENTCLOUD_SESSIONTOKEN }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          if [[ "$BUILD_RESULT" == "success" ]]; then
+            node scripts/commerce-remote.js consume
+          else
+            node scripts/commerce-remote.js failure
+            exit 1
+          fi
