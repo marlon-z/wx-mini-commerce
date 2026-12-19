@@ -1,0 +1,15 @@
+{
+  "version": "1.1.0",
+  "minimum": "1.0.1",
+  "notes": [
+    "管理后台显示升级影响和微信提审要求",
+    "跨版本检查会保留中间版本的升级限制"
+  ],
+  "cloud": true,
+  "client": true,
+  "review": true,
+  "compatible": true,
+  "migration": false,
+  "rollback": true,
+  "cloudOnly": true
+}

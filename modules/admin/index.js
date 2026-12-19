@@ -7,6 +7,7 @@ const rollup = require('./admin-rollup')
 const { createAdminGateway } = require('./admin-gateway')
 const { createAccess } = require('./admin-access')
 const { permissionsFor } = require('./admin-permissions')
+const { assessUpdate, compareVersions, validateRelease } = require('./update-policy')
 
 const owner=['owner'],finance=['owner','finance'],trade=[...finance,'support']
 
@@ -48,4 +49,7 @@ function createTradeAdmin({cards, fallbackTitle='商品', labels={}, financeEnab
   return { actions, orders, reports, rollup, core }
 }
 
-module.exports = { createTradeAdmin, createAdminGateway, createAccess, permissionsFor, route }
+module.exports = {
+  createTradeAdmin, createAdminGateway, createAccess, permissionsFor, route,
+  assessUpdate, compareVersions, validateRelease
+}

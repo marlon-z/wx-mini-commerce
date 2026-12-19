@@ -3,7 +3,8 @@ const {test} = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const {inventory, compare} = require('../tools/release')
+const os = require('node:os')
+const {inventory, compare, readRelease} = require('../tools/release')
 const root = path.join(__dirname,'..')
 test('release manifest is reproducible and contains no environment settings or host paths', () => {
   const a=inventory(root)
@@ -31,4 +32,28 @@ test('impact analysis distinguishes native code, shared settlement and package m
   assert.equal(mixed.client,true)
   assert.ok(mixed.server.includes('client/identifiers.js'))
   assert.equal(compare(before,before).changed.length,0)
+  const config=structuredClone(before)
+  config.files['admin/options.json']='new'
+  config.files['client/states.json']='new'
+  config.files['modules/admin/options.json']='new'
+  config.files['index.js']='changed'
+  assert.equal(compare(before,config).client,true)
+  assert.deepEqual(compare(before,config).server,['index.js','modules/admin/options.json'])
+})
+
+test('archive manifest includes the checked release; historical pins remain readable',t=>{
+  const a=inventory(root)
+  assert.equal(a.version,a.release.version)
+  assert.deepEqual(a.release,readRelease(root,a.version))
+  assert.match(a.files['release.json'],/^[0-9a-f]{64}$/)
+
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'commerce-release-'))
+  t.after(()=>fs.rmSync(directory,{recursive:true,force:true}))
+  fs.mkdirSync(path.join(directory,'contracts'))
+  fs.writeFileSync(path.join(directory,'contracts/versions.json'),JSON.stringify(a.contracts))
+  fs.writeFileSync(path.join(directory,'package.json'),JSON.stringify({name:a.name,version:'1.0.1',private:true}))
+  assert.equal(inventory(directory).release,undefined)
+  assert.throws(()=>readRelease(directory,'1.0.1'))
+  fs.copyFileSync(path.join(root,'release.json'),path.join(directory,'release.json'))
+  assert.throws(()=>inventory(directory))
 })

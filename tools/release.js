@@ -6,8 +6,14 @@ const path = require('node:path')
 const assert = require('node:assert/strict')
 const {createHash} = require('node:crypto')
 const {execFileSync} = require('node:child_process')
+const {validateRelease} = require('../modules/admin/update-policy')
 const sha=data=>createHash('sha256').update(data).digest('hex')
 const root=path.resolve(__dirname,'..')
+
+function readRelease(directory,expectedVersion) {
+  const data=JSON.parse(fs.readFileSync(path.join(directory,'release.json'),'utf8'))
+  return validateRelease(data,expectedVersion)
+}
 
 function inventory(directory=root) {
   const files={}
@@ -31,14 +37,18 @@ function inventory(directory=root) {
   const api=JSON.parse(fs.readFileSync(path.join(directory,'contracts/versions.json')))
   assert.match(pkg.version,/^\d+\.\d+\.\d+(-[\w.-]+)?$/)
   assert.equal(pkg.private,true)
-  return {name:pkg.name,version:pkg.version,contracts:api,sha256:sha(JSON.stringify(files)),files}
+  const manifest={name:pkg.name,version:pkg.version,contracts:api,sha256:sha(JSON.stringify(files)),files}
+  // Historical releases predate release.json and remain valid rollback pins.
+  if (files['release.json']) manifest.release=readRelease(directory,pkg.version)
+  return manifest
 }
 
 function compare(before,after){
   const changed=[...new Set([...Object.keys(before.files),...Object.keys(after.files)])]
     .filter(file=>before.files[file]!==after.files[file]).sort()
-  const client=changed.some(file=>/^(?:client|admin)\/.*\.js$/.test(file))
-  const server=changed.filter(file=>/^(?:modules|adapters|core)\/.*\.js$/.test(file)||file==='client/identifiers.js')
+  const client=changed.some(file=>/^(?:client|admin)\/.*\.(js|json)$/.test(file))
+  const server=changed.filter(file=>/^(?:modules|adapters|core)\/.*\.(js|json)$/.test(file) ||
+    file==='index.js' || file==='client/identifiers.js')
   const incompatible=Object.keys(before.contracts).filter(id=>before.contracts[id]!==after.contracts[id])
   return {changed,client,server,incompatible}
 }
@@ -47,6 +57,7 @@ function pack(destination){
   const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim()
   assert.equal(git('status','--porcelain','--untracked-files=all'),'','Commit a clean revision before packaging')
   const manifest=inventory()
+  assert.ok(manifest.release,'A validated release.json is required for packaging')
   assert.deepEqual(git('ls-files','-z').split('\0').filter(Boolean).sort(),Object.keys(manifest.files).sort())
   const commit=git('rev-parse','HEAD')
   fs.mkdirSync(destination,{recursive:true})
@@ -55,7 +66,7 @@ function pack(destination){
   fs.writeFileSync(out,bytes,{flag:'wx'})
   const record={...manifest,commit,archiveSha256:sha(bytes)}
   fs.writeFileSync(out+'.json',JSON.stringify(record,null,2)+'\n',{flag:'wx'})
-  return {out,commit,sha256:record.sha256,archiveSha256:record.archiveSha256}
+  return {out,commit,sha256:record.sha256,archiveSha256:record.archiveSha256,release:record.release}
 }
 if(require.main===module){
   const [action,destination]=process.argv.slice(2)
@@ -63,4 +74,4 @@ if(require.main===module){
   else if(action==='pack'&&destination)console.log(JSON.stringify(pack(path.resolve(destination)),null,2))
   else throw Error('Usage: release.js digest | pack DIRECTORY')
 }
-module.exports={inventory,compare,pack}
+module.exports={inventory,compare,pack,readRelease}

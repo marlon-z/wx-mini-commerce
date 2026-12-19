@@ -25,6 +25,36 @@ const handle = createAdminGateway({
 | `route` 和 `permissionsFor` | 注册显式角色、函数与读写属性。扩展模块必须包含负责人角色。权限根据当前角色、写开关和注册动作重算。仅负责人和获单独授权的财务能导出。客服只能按完整编号查订单 |
 | 扩展 | 可通过 `member.view` 接入订单展示策略，产品专属能力从 `extend` 注入。每次写入均检查 `writable()`。写用例通过 `ctx.atomic` 落库。仅对宿主已自行保证幂等的外部动作显式配置 `externalActions`，禁止在重试事务内调用外部服务 |
 
+## 升级判断
+
+宿主的构建工具和管理服务使用同一套纯函数。版本取自已验证的锁文件和[发行声明](../../release.json)，不能信任客户端提交的目标版本、服务列表或判断结果。宿主负责校验数据来源及权限、检查文件差异、记录任务、执行部署和回退。本模块不写库，也不下载或执行远端代码。
+
+```js
+const {assessUpdate, validateRelease, compareVersions} = require('./modules/admin/index')
+const candidate = validateRelease(require('./release.json'), '1.1.0')
+const result = assessUpdate({
+  current:'1.0.1', target:candidate.version, releases:[candidate],
+  diff:{
+    client:true, server:['modules/admin/update-policy.js'],
+    services:['admin'], incompatible:[], unregistered:[]
+  }
+})
+// result.level === 'review'，result.cloudOnly === true
+```
+
+`compareVersions(a,b)` 逐段比较正式版本，返回 -1、0 或 1。非法版本抛错。`validateRelease(raw,expectedVersion)` 检查字段与标定版本，失败时抛错。对候选包只静态读取 JSON，避免载入待升级包的脚本。
+
+`diff.client` 表示小程序包需要更新，`server` 是云端代码变动路径，`services` 是实际受影响的服务标识，`incompatible` 是存在冲突的接口标识，`unregistered` 是未登记依赖。宿主将所有中间版本的声明一并放入 `releases`，缺失项保留为 `null`。仅凭首尾版本号无法知道中间实际发过哪些版本。
+
+| `level` | 管理端行为 |
+| --- | --- |
+| `current` | 同一版本且无差异，不显示升级操作 |
+| `direct` | 无需重发客户端，管理员可手动发起更新 |
+| `review` | 提醒重新提交微信审核。只有 `cloudOnly` 为真时可以先单独升级云端 |
+| `blocked` | 禁止发起，展示 `reasons`。缺失凭据时未确认的布尔字段为 `null`，不可显示成“无需” |
+
+每次检查合并 `notes` 和全部升级限制。任何一步不兼容、需迁移、缺少回退方案或最低版本高于当前版本都会阻止直接升级。回退使用宿主已验证的旧制品。规则变更后重建管理服务，运行 `node --test tests/update-policy.test.js tests/release.test.js` 并复核宿主发布流程。
+
 ## 订单当前权益
 
 会员项目省略 `accessForOrder`，仍按账号的永久标记和到期时间展示。单项授权项目传入同步纯函数 `accessForOrder({order, rights, now})`。以服务端读出的商品和权益为准，权益记录可能为空。返回 `{permanent: true}` 表示该项长期有效，`{permanent: false}` 表示该项不可用，限期授权返回 `{expiresAt: 毫秒时间戳}`。缺少判断依据时返回 `null` 隐藏当前权益。结果格式不合法会报 `INVALID_ACCESS_POLICY`。
