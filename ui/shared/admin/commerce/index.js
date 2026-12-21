@@ -233,15 +233,15 @@ Page({
     }catch(err){if(this.valid(stamp))this.fail(err)}
     finally{this.setData({busy:false})}
   },
-  async load(append=false,previous=false){
+  async load(append=false,previous=false,refreshPage=false){
     if(!this.isVisible||this.data.busy||this.data.editing||this.data.shield)return
     const stamp=++this.seq
     const revision=changes.revision()
     const {section,cursor,detail,allowList,people}=this.data
-    const pages=append?[...this.pages,cursor]:previous?this.pages.slice(0,-1):[null]
+    const pages=refreshPage?this.pages:append?[...this.pages,cursor]:previous?this.pages.slice(0,-1):[null]
     const priorCases=section==='refunds'?this.data.analysis:null
     if(!append)this.billRows=null
-    this.setData({loading:true,error:'',queryChanged:false,...(append?{}:{cursor:null,items:[],analysis:null,stats:null,invoice:null,order:null,person:null,policy:null})})
+    this.setData({loading:true,error:'',queryChanged:false,...(append||refreshPage?{}:{cursor:null,items:[],analysis:null,stats:null,invoice:null,order:null,person:null,policy:null})})
     try{
       const p=this.query()
       if(this.reviewChanged()){p.refresh=true;p.afterReview=true}
@@ -252,6 +252,12 @@ Page({
         const target=this.target
         const data=await api.call('orders.detail',{orderId:target.orderId})
         result.order=f.orderDetail(data,target.tradeId)
+        if(refreshPage && this.data.order?.id===data.id){
+          for(const t of result.order.trades){
+            const previousTrade=this.data.order.trades.find(x=>x.tradeId===t.tradeId)
+            if(previousTrade)Object.assign(t,{expanded:previousTrade.expanded,refundExpanded:previousTrade.refundExpanded})
+          }
+        }
       }else if(detail&&people){
         result.person=f.personDetail(await api.call('members.detail',this.target))
       }else if(section==='products'){
@@ -648,6 +654,40 @@ Page({
       if(result?.error==='DENIED')return '请核对管理权限'
     }catch(_){return '结果待确认，请刷新订单'}
     return '核对未完成，请刷新订单'
+  },
+  // List responses never contain task IDs. Resolve the tapped order only,
+  // without storing payment details in the list or creating another request.
+  async queryRefund(e){
+    const {id}=dataset(e)
+    const {section,detail,items,order,busy,loading,editing,shield}=this.data
+    if(!this.isVisible||shield||busy||loading||editing||section!=='orders'||!id)return
+    const row=detail?order:items.find(item=>item.id===id)
+    if(row?.id!==id||!row.refunding)return
+    const stamp=this.seq
+    this.setData({busy:true,queryingRefund:id})
+    let notice=''
+    try{
+      if(canSubmitRefund(this.data.role)){
+        const data=detail?order:await api.call('orders.detail',{orderId:id})
+        if(!this.valid(stamp)||data.id!==id)return
+        if(!detail)refund.remember(data)
+        // A queued command may still be waiting for its first submission.
+        // Tapping the status must never dispatch it.
+        const tasks=new Set(data.trades.filter(t=>refund.canQuery(t)&&t.refundState!=='queued').map(t=>t.refundTaskId))
+        for(const taskId of tasks){
+          if(!this.valid(stamp))return
+          notice=await this.runCheck(taskId,true)
+        }
+        if(tasks.size)changes.markChanged()
+      }
+    }catch(err){
+      if(this.valid(stamp))this.fail(err)
+      return
+    }finally{this.setData({busy:false,queryingRefund:''})}
+    if(!this.valid(stamp))return
+    await this.load(false,false,true)
+    if(this.valid(stamp+1)&&!this.data.error&&notice&&
+      (detail?this.data.order:this.data.items.find(item=>item.id===id))?.refunding)toast(notice)
   },
   continueRefund(e){return this.continueCheck(e,true)},
   async continueCheck(e,isRefund=false){

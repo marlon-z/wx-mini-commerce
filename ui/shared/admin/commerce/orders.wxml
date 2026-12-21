@@ -3,7 +3,8 @@
     <view class="adm-card">
       <view class="adm-row">
         <text class="adm-title">{{order.title}} · {{order.priceText}}</text>
-        <text class="tag {{order.pending?'attention':'good'}}">{{order.statusText}}</text>
+        <view wx:if="{{order.refunding}}" class="tag attention refund-progress" aria-role="button" aria-label="退款中，点击查询进度" data-id="{{order.id}}" catchtap="queryRefund">{{queryingRefund===order.id?'查询中…':'退款中'}}</view>
+        <text wx:else class="tag {{order.pending?'attention':'good'}}">{{order.statusText}}</text>
       </view>
       <view class="adm-row"><text class="adm-code grow">{{order.id}}</text><button class="adm-link" bindtap="copy" data-field="orderId">复制单号</button></view>
       <view class="metrics">
@@ -95,7 +96,10 @@
   </block>
   <block wx:elif="{{!detail}}">
     <button class="adm-reset adm-card entry" wx:for="{{items}}" wx:key="id" bindtap="openOrder" data-id="{{item.id}}" data-trade="{{item.tradeId}}">
-      <view class="adm-row"><text class="adm-title">{{item.title}} · {{item.priceText}}</text><text class="tag {{item.pending?'attention':''}}">{{item.statusText}}</text></view>
+      <view class="adm-row"><text class="adm-title">{{item.title}} · {{item.priceText}}</text>
+        <view wx:if="{{item.refunding}}" class="tag attention refund-progress" aria-role="button" aria-label="退款中，点击查询进度" data-id="{{item.id}}" catchtap="queryRefund">{{queryingRefund===item.id?'查询中…':'退款中'}}</view>
+        <text wx:else class="tag {{item.pending?'attention':''}}">{{item.statusText}}</text>
+      </view>
       <view wx:if="{{item.paidCount}}" class="adm-sub">{{item.paidCount}} 笔付款 · 收款 <text class="income">{{item.grossText}}</text><block wx:if="{{item.refundAmount}}"> · 退款 <text class="returned">{{item.refundText}}</text></block></view>
       <view wx:else class="adm-sub">{{item.paymentText}}</view>
       <view class="adm-meta">{{item.at}}</view>

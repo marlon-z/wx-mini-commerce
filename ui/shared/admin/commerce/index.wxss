@@ -27,6 +27,7 @@ button.code { justify-content:flex-start;width:100%;word-break:break-all;color:#
 .profit,.metrics text.profit { color:#111; }
 .tag { display:inline-flex;align-items:center;padding:6rpx 14rpx;background:#eef3ff;border-radius:10rpx;font-size:25rpx;color:#214bc1; }
 .manual-tag { display:inline-block;vertical-align:middle;margin-left:12rpx;padding:2rpx 10rpx;background:#f0f2f5;color:#526078;border-radius:8rpx;white-space:nowrap;font-size:23rpx;line-height:1.5; }
+.tag.refund-progress { flex-shrink:0;min-width:108rpx;min-height:60rpx;justify-content:center;font-weight:600;text-decoration:underline;text-underline-offset:5rpx; }
 .tag.good { color:#08735d;background:#e8f6f1; }
 .tag.attention,.note { color:#a44a0b;background:#fff4e7; }
 .note,.preview { margin-top:14rpx;padding:18rpx 20rpx;border-radius:16rpx;font-size:26rpx; }

@@ -1,7 +1,9 @@
 'use strict'
 const {format} = require('../commerce-sdk/index')
 const issues = require('./issues')
-const {date,time,money,order}=format
+const refund = require('./refund')
+const {date,time,money}=format
+const order=row=>refund.display(format.order(row))
 const {cardNames:cards,itemLabel}=require('../../utils/commerce-options')
 const extra=require('./extensions')
 const links = {
@@ -52,6 +54,6 @@ function catalog(data) {
 function orderDetail(row,selected) {
   const order=format.orderDetail(row,selected,{permanent:'永久会员',inactive:'当前无有效会员'})
   const trades=order.trades.map(trade=>issues.present(order,trade))
-  return {...order,trades,manualResult:trades.some(t=>!!t.resultText)}
+  return refund.display({...order,trades,manualResult:trades.some(t=>!!t.resultText)})
 }
-module.exports={...format,orderDetail,links,memberSections,filters,people,person,personDetail,product,catalog}
+module.exports={...format,order,orderDetail,links,memberSections,filters,people,person,personDetail,product,catalog}

@@ -28,7 +28,11 @@ async function setup(t,{dev=false,role='owner',permit=true,channel='wx',trade={}
     }
     if(shop)return shop.app.admin(data,shop.operator)
     if(data.action==='profile')return {ok:true,profile:actor}
-    if(data.action==='orders.detail')return {ok:true,profile:actor,data:order}
+    if(data.action==='orders.detail')return {ok:true,profile:actor,data:structuredClone(order)}
+    if(data.action==='orders.list'){
+      const {trades,...row}=order
+      return {ok:true,profile:actor,data:{items:[row],cursor:null}}
+    }
     writes.push(data)
     if(lose&&writes.length===1)throw Error('lost response')
     return {ok:true,profile:actor,data:{queued:true,id:'task-01'}}
@@ -46,7 +50,7 @@ async function setup(t,{dev=false,role='owner',permit=true,channel='wx',trade={}
   page.onLoad({section:'orders',orderId:shop?.orderId||order.id})
   await page.onShow()
   assert.ok(page.data.order,page.data.error)
-  return {dir,page,writes,checks,prompts,toasts,config,actor}
+  return {dir,page,writes,checks,prompts,toasts,config,actor,order}
 }
 
 test('host and standalone get the same refund editor and action from shared UI',()=>{
@@ -197,4 +201,78 @@ test('resume a pending refund only by its own id and keep a generic completed ta
   const {page,checks}=await setup(t,{trade:{recordId:'registration',checkId:'check-task'}})
   await page.continueRefund(event())
   assert.deepEqual(checks,[])
+})
+
+test('the refunding status checks the original task once, then only displays a confirmed settlement',async t=>{
+  const {page,order,writes,checks,dir}=await setup(t,{trade:{canSubmitRefund:false,
+    refundState:'processing',refundTaskId:'task-a',refundTaskAmount:799}})
+  const view=fs.readFileSync(path.join(dir,'admin/commerce/orders.wxml'),'utf8')
+  assert.match(view,/catchtap="queryRefund"/)
+  assert.equal(page.data.order.statusText,'退款中')
+  const tap={currentTarget:{dataset:{id:order.id}}}
+  await Promise.all([page.queryRefund(tap),page.queryRefund(tap)])
+  assert.equal(page.data.order.statusText,'退款中')
+  assert.equal(page.data.order.refundAmount,undefined)
+  assert.deepEqual(checks,[{action:'checkPaymentTask',taskId:'task-a'}])
+  Object.assign(order,{status:'refunded',statusText:'已退款',refundAmount:1200,net:0})
+  Object.assign(order.trades[0].payment,{refunded:true,refundAmount:1200})
+  await page.queryRefund(tap)
+  assert.equal(page.data.order.statusText,'已退款')
+  assert.equal(page.data.order.trades[0].canQueryRefund,false)
+  assert.doesNotMatch(page.data.order.trades[0].refundStatus,/处理中|待确认/)
+  await page.queryRefund(tap)
+  assert.equal(checks.length,2)
+  assert.deepEqual(writes,[])
+})
+
+test('the list status looks up its own order without issuing a new refund, then refreshes the list',async t=>{
+  const {page,order,checks,writes}=await setup(t,{trade:{refundState:'uncertain',refundTaskId:'original',
+    refundTaskAmount:500,canSubmitRefund:false}})
+  Object.assign(order,{status:'refunding',statusText:'退款中'})
+  await page.select('orders',{})
+  const tap={currentTarget:{dataset:{id:order.id}}}
+  await page.queryRefund({currentTarget:{dataset:{id:'another'}}})
+  assert.equal(checks.length,0)
+  await page.queryRefund(tap)
+  assert.deepEqual(checks,[{action:'checkPaymentTask',taskId:'original'}])
+  assert.equal(page.data.items[0].statusText,'退款中')
+  assert.equal(page.data.detail,false)
+  Object.assign(order,{status:'success',statusText:'已完成',partial:true})
+  Object.assign(order.trades[0],{refundState:'completed',refundTaskId:''})
+  await page.queryRefund(tap)
+  assert.equal(page.data.items[0].statusText,'部分退款')
+  assert.equal(checks.length,1)
+  assert.deepEqual(writes,[])
+})
+
+test('returning from detail keeps a pending refund visible on the same financial snapshot only',async t=>{
+  const {page,order,checks,writes}=await setup(t,{trade:{refundState:'processing',refundTaskId:'original',
+    refundTaskAmount:500,canSubmitRefund:false}})
+  order.version='snapshot-1'
+  order.statusText='已完成'
+  await page.load()
+  await page.select('orders',{})
+  const tap={currentTarget:{dataset:{id:order.id}}}
+  assert.equal(page.data.items[0].statusText,'退款中')
+  await page.queryRefund(tap)
+  assert.equal(page.data.items[0].statusText,'退款中')
+  assert.deepEqual(checks,[{action:'checkPaymentTask',taskId:'original'}])
+  Object.assign(order,{version:'snapshot-2',status:'refunded',statusText:'已退款',refundAmount:1200})
+  await page.load()
+  assert.equal(page.data.items[0].statusText,'已退款')
+  assert.equal(page.data.items[0].refunding,false)
+  assert.deepEqual(writes,[])
+})
+
+test('status tap never dispatches a queued command or a second request after a failed refund',async t=>{
+  const {page,order,checks,writes}=await setup(t,{trade:{refundState:'queued',refundTaskId:'original',canSubmitRefund:false}})
+  order.statusText='已完成'
+  const tap={currentTarget:{dataset:{id:order.id}}}
+  assert.equal(page.data.order.statusText,'退款中')
+  Object.assign(order.trades[0],{refundState:'failed',refundTaskId:''})
+  await page.queryRefund(tap)
+  assert.equal(page.data.order.statusText,'已完成')
+  assert.equal(page.data.order.refunding,false)
+  assert.deepEqual(checks,[])
+  assert.deepEqual(writes,[])
 })

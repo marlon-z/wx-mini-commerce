@@ -69,6 +69,7 @@ button.plain[disabled] { opacity: .55; }
 .state.success { color: #126449; }
 .state.closed, .state.expired, .state.refunded { color: #536179; }
 .state.refunding { color: #ad2c26; }
+button.plain.refunding[size="mini"] { color: #ad2c26; text-decoration: underline; font-weight: 600; }
 .price { font-size: 42rpx; font-weight: 650; font-variant-numeric: tabular-nums; }
 .total-label { color: #536179; font-size: 24rpx; font-weight: 400; }
 .callout, .message {

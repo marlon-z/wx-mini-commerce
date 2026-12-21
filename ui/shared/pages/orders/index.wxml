@@ -28,7 +28,9 @@
       <view wx:for="{{rows}}" wx:key="orderId" id="{{item.orderId}}" class="order-row">
         <view class="order-head">
           <text class="product">{{item.title}}</text>
-          <text wx:if="{{item.statusText}}" class="state {{item.status}}">{{item.statusText}}</text>
+          <button wx:if="{{item.status === 'refunding' && item.refreshable}}" class="plain state refunding" size="mini"
+            data-id="{{item.orderId}}" catchtap="onCheck" disabled="{{busy || !!loading}}" aria-label="退款中，查询退款进度">{{item.statusText}}</button>
+          <text wx:elif="{{item.statusText}}" class="state {{item.status}}">{{item.statusText}}</text>
         </view>
         <view class="order-head">
           <view class="price"><text wx:if="{{item.multi}}" class="total-label">累计实付 </text>{{item.amount}}</view>
