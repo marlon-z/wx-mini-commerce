@@ -70,9 +70,19 @@ function pack(destination){
   const commit=git('rev-parse','HEAD')
   fs.mkdirSync(destination,{recursive:true})
   const out=path.join(destination,'wx-mini-commerce-'+manifest.version+'.tar.gz')
-  const bytes=execFileSync('git',['archive','--format=tar.gz','--prefix=wx-mini-commerce/','HEAD'],{cwd:root})
-  fs.writeFileSync(out,bytes,{flag:'wx'})
-  const record={...manifest,commit,archiveSha256:sha(bytes)}
+  // Reference images can exceed spawnSync's stdout limit. Stream Git's archive
+  // directly to an exclusive file so we also preserve previous builds.
+  const fd=fs.openSync(out,'wx')
+  try {
+    execFileSync('git',['archive','--format=tar.gz','--prefix=wx-mini-commerce/',commit],
+      {cwd:root,stdio:['ignore',fd,'pipe']})
+  } catch(error) {
+    fs.unlinkSync(out)
+    throw error
+  } finally {
+    fs.closeSync(fd)
+  }
+  const record={...manifest,commit,archiveSha256:sha(fs.readFileSync(out))}
   fs.writeFileSync(out+'.json',JSON.stringify(record,null,2)+'\n',{flag:'wx'})
   return {out,commit,sha256:record.sha256,archiveSha256:record.archiveSha256,release:record.release}
 }

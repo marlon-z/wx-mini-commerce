@@ -68,3 +68,28 @@ test('page, component and stylesheet changes require a client review',()=>{
   }
   assert.equal(compare(base,{...base,files:{'docs/pages.md':'text'}}).client,false)
 })
+
+test('a full source archive including screen references is reproducible beyond the pipe buffer', t => {
+  const {execFileSync}=require('node:child_process')
+  const {createHash}=require('node:crypto')
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'release-screen-'))
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+  const checkout=path.join(dir,'checkout')
+  const manifest=inventory(root)
+  for(const file of Object.keys(manifest.files)){
+    const target=path.join(checkout,file)
+    fs.mkdirSync(path.dirname(target),{recursive:true})
+    fs.copyFileSync(path.join(root,file),target)
+  }
+  const git=(...args)=>execFileSync('git',['-c','core.hooksPath=/dev/null','-c','commit.gpgSign=false',...args],{cwd:checkout})
+  git('init','-q')
+  git('add','-f','.')
+  git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','-qm','Test source')
+  const {pack}=require(path.join(checkout,'tools/release'))
+  const bundle=pack(dir)
+  assert.equal(bundle.sha256,manifest.sha256)
+  const bytes=fs.readFileSync(bundle.out)
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),bundle.archiveSha256)
+  assert.throws(()=>pack(dir),{code:'EEXIST'})
+  assert.deepEqual(fs.readFileSync(bundle.out),bytes)
+})
