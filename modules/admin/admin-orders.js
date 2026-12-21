@@ -1,5 +1,6 @@
 'use strict'
 const direct=require('./direct-refunds')
+const {progress,candidates,match}=require('../../core/refund-progress')
 const { validTradeId, maxTrades } = require('../../core/order-ids')
 
 module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews) {
@@ -78,6 +79,11 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
     if (receiptContains(o,q)) return trades.includes(o.paidTradeId)?o.paidTradeId:''
     return null
   }
+  // Change only the displayed lifecycle. This must run before status filtering,
+  // and must not turn a normal pending request into an accounting discrepancy.
+  const display=(row,active)=>row.status==='success'&&active.has(row.id)
+    ? {...row,status:'refunding',statusText:'退款中'}:row
+  const openRefunds=(ctx,orders)=>progress(ctx,orders,()=>ctx.collection('ledger'))
   const empty=()=>({items:[],cursor:null})
   async function single(ctx,match,p,period) {
     if (!match) return empty()
@@ -85,7 +91,7 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
     if (period && !(order.createdAt>=period.from && order.createdAt<period.to) ||
         p.card && p.card!==order.cardId) return empty()
     const extras=p.channel||p.filter==='allIssues'||p.filter==='review'?await attempts(ctx,[order],true):undefined
-    const row=orderView(ctx,order,extras)
+    const row=display(orderView(ctx,order,extras),await openRefunds(ctx,[order]))
     if(!filtered(row,p))return empty()
     ctx.audit({targetId:order._id,summary:'精确查单'})
     return {items:[row],id:order._id,tradeId,cursor:null}
@@ -152,12 +158,12 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
         }
         hits.push({order,found})
       }
-      const map=await attempts(ctx,linked,!q)
+      const [map,active]=await Promise.all([attempts(ctx,linked,!q),openRefunds(ctx,hits.map(h=>h.order))])
       for (const {order,found} of hits) {
         cursor={at:order.createdAt,id:order._id,binding}
         const tradeId=found??tradeIds(order).find(t=>map.has(t)&&receiptContains(map.get(t),q))
         if(tradeId===undefined)continue
-        const row=orderView(ctx,order,map)
+        const row=display(orderView(ctx,order,map),active)
         if (filtered(row,p)) items.push({...row,tradeId})
         if (items.length===20) return {items,cursor:rows.length>20 || order!==page[page.length-1] ? cursor : null}
       }
@@ -213,7 +219,8 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
       query(ctx,'ledger',{orderId:id,kind:cmd.in(['refundCase','refundCommand'])},maxTrades*2),
       query(ctx,'tasks',{kind:'check',orderId:id},12,[['createdAt','desc']])
     ])
-    const view=orderView(ctx,order,map), ps=receipts(order,map)
+    const active=match(ctx,candidates(ctx,[order]),ledger)
+    const view=display(orderView(ctx,order,map),active), ps=receipts(order,map)
     const gaps=timeReviews && ctx.role!=='support' ? await timeReviews.decorate(ctx,order,ps,map) : null
     const timeline=[]
     const add=(at,label,t='')=>{ if(time(at)) timeline.push({at,label,tradeId:t}) }

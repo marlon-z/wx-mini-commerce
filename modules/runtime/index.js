@@ -5,6 +5,7 @@ const { createStore } = require('../../adapters/cloudbase/store')
 const { isTimer } = require('../../adapters/cloudbase/context')
 const { membership } = require('../membership/index')
 const orders = require('../order/index')
+const withBuyerRefunds = require('../order/buyer-refunds')
 const createReviewTasks = require('../order/review-tasks')
 const { createPayment, createLedger, createSync, createReconciliation } = require('../payment/index')
 const { receivePayment } = require('../payment/payment-notification')
@@ -111,7 +112,7 @@ function createCommerce({
     const c=configuration()
     return c && c.appId===appid && c.env===0 ? c : null
   },canSell,iosEnabled})
-  const order=orders.createOrderActions({...store,payment,center,attempts,ledger,checkout,iosEnabled})
+  const order=withBuyerRefunds(orders.createOrderActions({...store,payment,center,attempts,ledger,checkout,iosEnabled}),store,target)
   const tasks=createReviewTasks({store,target,payment,enabled:()=>adminEnabled()===true&&writable()===true})
   const sync=createSync({store,attempts,ledger})
   const reconcile=createReconciliation({store,policy,payment,scheduledTrades:sync.scheduledTrades,

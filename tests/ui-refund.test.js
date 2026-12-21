@@ -245,22 +245,23 @@ test('the list status looks up its own order without issuing a new refund, then 
   assert.deepEqual(writes,[])
 })
 
-test('returning from detail keeps a pending refund visible on the same financial snapshot only',async t=>{
-  const {page,order,checks,writes}=await setup(t,{trade:{refundState:'processing',refundTaskId:'original',
-    refundTaskAmount:500,canSubmitRefund:false}})
-  order.version='snapshot-1'
+test('returning to the order list after another device acts reloads its status without opening detail',async t=>{
+  const {page,order,checks,writes}=await setup(t)
   order.statusText='已完成'
-  await page.load()
   await page.select('orders',{})
-  const tap={currentTarget:{dataset:{id:order.id}}}
+  assert.equal(page.data.items[0].statusText,'已完成')
+  page.onHide()
+  Object.assign(order,{status:'refunding',statusText:'退款中'})
+  await page.onShow()
   assert.equal(page.data.items[0].statusText,'退款中')
-  await page.queryRefund(tap)
-  assert.equal(page.data.items[0].statusText,'退款中')
-  assert.deepEqual(checks,[{action:'checkPaymentTask',taskId:'original'}])
-  Object.assign(order,{version:'snapshot-2',status:'refunded',statusText:'已退款',refundAmount:1200})
-  await page.load()
+  assert.equal(page.data.items[0].refunding,true)
+  page.onHide()
+  Object.assign(order,{status:'refunded',statusText:'已退款',refundAmount:1200})
+  await page.onShow()
   assert.equal(page.data.items[0].statusText,'已退款')
   assert.equal(page.data.items[0].refunding,false)
+  assert.equal(page.data.detail,false)
+  assert.deepEqual(checks,[])
   assert.deepEqual(writes,[])
 })
 

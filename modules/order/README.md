@@ -9,3 +9,7 @@
 - 修改涉及核验、凭据绑定或账本时按依赖表同时构建 Order 和 Payment，回退需检查历史格式及回调兼容性。
 
 `checkPaymentTask` 复用任务编号及负责人鉴权，区分 check 与 refund。退款仅消费 Admin 审计过的任务，支付模块负责预检、请求和结果核验。退避、时效、并发与回退见[退款决策](../../docs/decisions/2026-12-21-owner-refunds.md)。
+
+## 退款进度
+
+在 Order 入口用 [withBuyerRefunds](buyer-refunds.js) 包装 createOrderActions 的结果，传入已有 store 和 target。先通过原身份校验并取得本人的订单页，再按主键批量读取该页已付款项及对应的退款进度。与 Admin 共用 [refund-progress](../../core/refund-progress.js)。返回订单可显示 `refunding` 和原商户单号。买家刷新仍走 syncOrder，不能提交或消费负责人退款任务。没有符合条件的付款时跳过进度读取，无定时轮询。

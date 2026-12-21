@@ -105,6 +105,9 @@ Page({
       }else if(!this.prepared){
         this.prepared=true
         await this.select(tabs.some(t=>t.key===options.section)?options.section:tabs[0].key,options)
+      }else if(this.data.section==='orders'&&!this.data.editing&&!this.data.busy&&!this.data.queryChanged&&!this.data.loading){
+        // Another device can refund an order while this page is in the background.
+        await this.load(false,false,true)
       }else if(!this.data.editing&&!this.data.busy&&(this.data.loading||this.reviewChanged()||
         this.data.section==='refunds'&&this.data.lifetime?.loading))await this.load()
     }catch(err){
@@ -670,7 +673,6 @@ Page({
       if(canSubmitRefund(this.data.role)){
         const data=detail?order:await api.call('orders.detail',{orderId:id})
         if(!this.valid(stamp)||data.id!==id)return
-        if(!detail)refund.remember(data)
         // A queued command may still be waiting for its first submission.
         // Tapping the status must never dispatch it.
         const tasks=new Set(data.trades.filter(t=>refund.canQuery(t)&&t.refundState!=='queued').map(t=>t.refundTaskId))

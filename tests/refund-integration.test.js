@@ -68,6 +68,43 @@ function payload(order, amount) {
     reason: '客户申请退款', refundReason: '3', amount }
 }
 
+test('a fresh admin list sees pending refunds before filtering and a verified receipt wins over the open task', async () => {
+  const { admin, ref, run, verify, requests, provider, notify, settle } = await purchase()
+  const task = await admin('orders.submitRefund', payload(await verify(0), ref.amount))
+  assert.ok(task.ok, task.code)
+  const list = async (filters = {}) => {
+    const response = await admin('orders.list', filters)
+    assert.ok(response.ok, response.code)
+    assert.ok(!JSON.stringify(response.data).includes(task.data.id))
+    return response.data.items.map(row => [row.id, row.status, row.statusText, row.refundAmount, row.net])
+  }
+  const pending = [[ref.orderId, 'refunding', '退款中', 0, ref.amount]]
+  // No prior detail read on this client. Listing a queued command must not dispatch it.
+  assert.deepEqual(await list(), pending)
+  assert.equal(requests.length, 0)
+  assert.equal((await run(task.data.id)).outcome, 'processing')
+  const lookups = provider.activity().lookups
+  assert.deepEqual(await list(), pending)
+  assert.deepEqual(await list({ status: 'refunding' }), pending)
+  assert.deepEqual(await list({ status: 'success' }), [])
+  assert.deepEqual(await list({ q: ref.orderId }), pending)
+  assert.deepEqual(await list({ q: ref.tradeId, status: 'refunding' }), pending)
+  assert.deepEqual(await list({ q: ref.orderId, status: 'success' }), [])
+  const detail = await verify(0)
+  assert.equal(detail.status, 'refunding')
+  assert.equal(detail.statusText, '退款中')
+  assert.equal(detail.trades[0].refundTaskId, task.data.id)
+  assert.equal(provider.activity().lookups, lookups)
+  // A callback can book the money before the background task marks itself complete.
+  await notify(settle(requests[0]))
+  const settled = [[ref.orderId, 'refunded', '已退款', ref.amount, 0]]
+  assert.deepEqual(await list({ status: 'refunding' }), [])
+  assert.deepEqual(await list({ status: 'refunded' }), settled)
+  assert.deepEqual(await list({ q: ref.tradeId }), settled)
+  assert.equal((await verify(ref.amount)).status, 'refunded')
+  assert.equal(requests.length, 1)
+})
+
 test('owner refunds a single transaction in two parts, with one payout per task and one posting per receipt', async () => {
   const { ref, requests, run, client, verify, notify, deliver, admin, settle, provider, app, callback } = await purchase()
   const refundIds = new Set()
@@ -119,6 +156,9 @@ test('owner refunds a single transaction in two parts, with one payout per task 
     const event = settle(sent)
     await notify(event)
     await notify(event)
+    // Booked partial refunds should not stay pending while the task catches up.
+    assert.equal((await verify(before+amount)).status,before+amount===ref.amount?'refunded':'success')
+    assert.deepEqual((await admin('orders.list',{status:'refunding'})).data.items,[])
     await run(taskId)
     assert.deepEqual(await submit(), queued)
     assert.equal(requests.length, refundIds.size)
@@ -234,6 +274,10 @@ test('a definite platform refusal never changes rights or finances, and replay d
   await run(queued.data.id)
   assert.equal(requests.length, 1)
   const order = await verify(0)
+  assert.equal(order.status, 'success')
+  assert.deepEqual((await admin('orders.list', { status: 'refunding' })).data.items, [])
+  const completed = (await admin('orders.list', { status: 'success' })).data.items
+  assert.deepEqual(completed.map(row => [row.id, row.statusText]), [[ref.orderId, '已完成']])
   assert.equal(order.trades[0].canSubmitRefund, true)
   assert.equal(order.trades[0].maxRefund, ref.amount)
 })
@@ -354,4 +398,72 @@ test('refund submission rejects read-only staff, Apple payments, invalid amounts
   assert.equal(ios.trades[0].canSubmitRefund, false)
   assert.equal((await apple.admin('orders.submitRefund', payload(ios, ios.gross))).ok, false)
   assert.equal(apple.requests.length, 0)
+})
+
+test('buyers read only their own refund progress on a fresh history or sync, without private task identifiers',async()=>{
+  const {app,client,admin,requests,verify,ref,run,notify,settle}=await purchase()
+  const cmd={action:'orderHistory',orderProtocol:2,numberedTrades:true}
+  const history=async (who=client)=>(await app.order(cmd,who)).orders
+  assert.equal((await history())[0].status,'success')
+  const task=await admin('orders.submitRefund',payload(await verify(0),ref.amount))
+  assert.ok(task.ok)
+  const pending=row=>{
+    assert.equal(row.status,'refunding')
+    assert.equal(row.refundTradeId,ref.tradeId)
+    assert.equal(row.pendingRefund,true)
+    assert.equal(row.canHide,false)
+    assert.equal(row.refundAmount,0)
+    assert.ok(!JSON.stringify(row).includes(task.data.id))
+  }
+  pending((await history())[0])
+  assert.equal(requests.length,0)
+  assert.deepEqual(await history({...client,OPENID:'unrelated-buyer-id'}),[])
+  await run(task.data.id)
+  pending((await history())[0])
+  const refreshed=await app.order({action:'syncOrder',orderProtocol:2,orderId:ref.orderId,tradeId:ref.tradeId},client)
+  pending(refreshed.order)
+  await notify(settle(requests[0]))
+  assert.equal((await history())[0].status,'refunded')
+  assert.equal(requests.length,1)
+})
+
+test('progress is scoped to a valid command and paid trade, including multi-payment and partial receipt races',async()=>{
+  const {candidates,match,progress}=require('../core/refund-progress')
+  const ctx={key:(...args)=>args.join(':'),scope:'live',appid:'mini-program'}
+  const order={_id:'order',protocol:2,state:'delivered',env:0,appid:ctx.appid,tradeIds:['t1','t2'],price:300,
+    payments:[{platformId:'a',tradeId:'t1',refunded:true},{platformId:'b',tradeId:'t2',refundAmount:50}]}
+  const refs=candidates(ctx,[order])
+  assert.equal(refs.size,1)
+  const command={_id:refs.keys().next().value,kind:'refundCommand',appid:ctx.appid,scope:ctx.scope,
+    active:true,state:'uncertain',tradeId:'t2',orderId:'order',amount:50,refundWxId:'r2'}
+  const lookup=patch=>match(ctx,refs,[{...command,...patch}]).get('order')
+  assert.equal(lookup({}),'t2')
+  for(const patch of [{appid:'other'},{scope:'dev'},{kind:'refundCase'},{active:false},{state:'failed'},
+    {state:'completed'},{tradeId:'t1'},{orderId:'other'},{_id:'incorrect'}])assert.equal(lookup(patch),undefined)
+  order.payments[1].refundDates=[{id:'r1',amount:50}]
+  assert.equal(lookup({}),'t2')
+  order.payments[1].refundDates.push({id:'r2',amount:50})
+  assert.equal(lookup({}),undefined)
+  const skip=()=>assert.fail('no ledger reads for irrelevant orders')
+  await progress(ctx,[{...order,state:'refunded'},{...order,state:'pending'},{...order,protocol:1}],skip)
+  await progress({...ctx,scope:'dev'},[order],skip)
+})
+
+test('a display read outage does not replay a successful payment or mislabel a refund as completed',async()=>{
+  const wrap=require('../modules/order/buyer-refunds')
+  let reads=0,calls=0
+  const order={orderId:'owned',protocol:2,status:'success',state:'delivered'}
+  const actions={async handle(){calls++;return {state:'delivered',verified:true,order,orders:[order]}}}
+  const store={db:{collection(){reads++;throw Error('offline')}},names:{orders:'orders'}}
+  const wrapped=wrap(actions,store,{scope:'live',appid:'app'})
+  const wx={OPENID:'owner',APPID:'app'},event={action:'syncOrder',orderProtocol:2}
+  const paid=await wrapped.handle({...event,submitted:true},wx)
+  assert.equal(paid.order.status,'success')
+  assert.equal(reads,0)
+  const res=await wrapped.handle(event,wx)
+  assert.equal(res.state,'delivered')
+  assert.equal(res.verified,true)
+  assert.equal(res.order,undefined)
+  assert.equal(calls,2)
+  await assert.rejects(wrapped.handle({...event,action:'orderHistory'},wx),/offline/)
 })

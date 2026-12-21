@@ -1,16 +1,17 @@
 'use strict'
 const {pointerId,refundNumber,validReason,canOperate,refundable}=require('../../core/refund-command')
+const {booked:hasReceipt}=require('../../core/refund-progress')
 
 function refundView(ctx,order,a,t,record,maxRefund,charge) {
   const owner=canOperate(ctx,ctx.actorId) && ctx.role==='owner'
   const open=record?.active===true
   const state=record?.state||''
-  const booked=record?.refundWxId && !charge?.pendingRefund &&
-    charge?.parts.some(p=>p.id===record.refundWxId && p.amount===record.amount)
+  const booked=hasReceipt(record,charge)
   const hint=open && booked?'已退款，查询可同步申请进度':{queued:'已确认，等待提交微信',processing:'微信退款处理中',uncertain:'退款结果待确认，请查询原申请，勿重复退款',
     failed:'退款未提交或未成功，请核对微信订单后重试',completed:'微信已确认退款'}[state]||''
   return {canSubmitRefund:!!(owner && !open && maxRefund && refundable(order,a,t,ctx.now)),
     refundState:state,refundHint:hint,refundTaskAmount:record?.amount||0,
+    ...(booked?{refundBooked:true}:{}),
     ...(owner && open && record.actorId===ctx.actorId ? {refundTaskId:record.requestId}:{})}
 }
 
