@@ -60,7 +60,7 @@
           </block>
           <view class="adm-sub" wx:if="{{item.payment.refundAmount}}">已退 <text class="returned">{{item.refundText}}</text></view>
           <view class="adm-meta" wx:if="{{item.payment.granted && !item.payment.refunded}}">{{item.receiptNote}}</view>
-          <view class="adm-meta" wx:if="{{!item.payment.refunded}}">{{item.aftersale}}</view>
+          <view class="adm-meta" wx:if="{{!item.payment.refunded && !item.refundStatus && !(canSubmitRefund && item.canSubmitRefund)}}">{{item.aftersale}}</view>
         </block>
         <view wx:elif="{{!item.resultText}}" class="adm-meta">{{item.needsEvidence?'缺少交易单号，等待平台补齐。':'仅凭签发记录无法确认是否调起收银台。'}}</view>
         <button wx:if="{{item.parts.length}}" class="adm-link" data-idx="{{index}}" bindtap="toggleRefundDetails">{{item.refundExpanded?'收起明细':'退款明细'}}</button>
@@ -71,12 +71,14 @@
           </view>
         </block>
         <view wx:if="{{item.checkHint}}" class="note">{{item.checkHint}}</view>
+        <view wx:if="{{item.refundStatus}}" class="adm-sub">{{item.refundStatus}}</view>
         <view wx:if="{{item.claimState}}" class="adm-sub">{{item.claimState}}{{item.reserved?' · 在途 '+item.reservedText:''}}</view>
-        <view class="actions" wx:if="{{canCheck && item.checkLabel || canRefund && item.maxRefund || canRelease && item.reserved}}">
+        <view class="actions" wx:if="{{canCheck && item.checkLabel || canSubmitRefund && (item.canSubmitRefund || item.canQueryRefund) || canRelease && item.reserved && item.recordId}}">
           <button class="adm-btn secondary" bindtap="action" data-mode="check" data-idx="{{index}}" wx:if="{{canCheck && item.checkLabel && item.task!=='queued' && item.task!=='running'}}">{{item.checkLabel}}</button>
           <button wx:if="{{canCheck && item.checkLabel && item.checkId}}" class="adm-btn secondary" bindtap="continueCheck" disabled="{{busy||loading}}" data-idx="{{index}}">继续核对</button>
-          <button class="adm-btn secondary" bindtap="action" data-mode="refund" data-idx="{{index}}" wx:if="{{canRefund && item.maxRefund}}">登记退款</button>
-          <button class="adm-btn danger" bindtap="action" data-mode="release" data-idx="{{index}}" wx:if="{{canRelease && item.reserved}}">关闭登记</button>
+          <button class="adm-btn danger" bindtap="action" data-mode="submitRefund" data-idx="{{index}}" disabled="{{busy||loading}}" wx:if="{{canSubmitRefund && item.canSubmitRefund}}">退款</button>
+          <button class="adm-btn secondary" bindtap="continueRefund" data-idx="{{index}}" disabled="{{busy||loading}}" wx:if="{{canSubmitRefund && item.canQueryRefund}}">查询退款结果</button>
+          <button class="adm-btn danger" bindtap="action" data-mode="release" data-idx="{{index}}" wx:if="{{canRelease && item.reserved && item.recordId}}">关闭登记</button>
         </view>
         <include src="./simulation.wxml"/>
       </block>

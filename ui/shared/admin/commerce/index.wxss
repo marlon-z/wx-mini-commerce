@@ -49,6 +49,7 @@ button.code { justify-content:flex-start;width:100%;word-break:break-all;color:#
 .editor .review-options .chosen { color:#214bc1;background:#eaf0ff;font-weight:650; }
 .editor .review-options .locked { color:#7b879c; }
 .editor .adm-row { min-height:48px;margin:12rpx 0; }
+.editor .adm-row.adm-input { display:flex; }
 .editor switch,.search switch { transform:scale(.85);transform-origin:right; }
 .editor textarea { margin-bottom:20rpx; }
 button.adm-btn.push { display:flex; margin-top:24rpx; }

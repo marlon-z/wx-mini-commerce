@@ -1,5 +1,6 @@
 'use strict'
 const {bill,format:{time,money}}=require('../commerce-sdk/index')
+const refund=require('./refund')
 const isResolution=mode=>mode==='outcome'
 
 // A payment check and a missing statement timestamp are independent. Only
@@ -7,7 +8,8 @@ const isResolution=mode=>mode==='outcome'
 function review(order,t) {
   const p=t.payment
   if(p?.conflict)return ['重新查询付款','交易凭据不一致。请按商户单号核对平台原单，暂勿手动发放。']
-  if(t.requested||t.reserved||p?.pendingRefund||order.status==='refunding'&&order.trades.length===1)
+  if(refund.canQuery(t))return ['','']
+  if(refund.pending(t)||t.requested||t.reserved||p?.pendingRefund||order.status==='refunding'&&order.trades.length===1)
     return ['查询退款结果','退款尚未确认。查询只同步平台结果，不会发起退款。']
   if(p?.refunded)return ['','']
   if(!p||t.needsEvidence||!p.transactionId)
@@ -47,7 +49,7 @@ function present(order,t) {
     return {...part,when:at?time(at):''}
   })
   const taskText=!t.checkId&&['completed','done'].includes(t.task)?'':t.taskText
-  return {...t,parts,checkLabel,checkHint,gaps,taskText,resultText,bookingTime,refundExpanded:false}
+  return {...t,...refund.present(t),parts,checkLabel,checkHint,gaps,taskText,resultText,bookingTime,refundExpanded:false}
 }
 
 function gapOf(trade,key,mode) {

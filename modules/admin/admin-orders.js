@@ -1,5 +1,6 @@
 'use strict'
-const { validTradeId } = require('../../core/order-ids')
+const direct=require('./direct-refunds')
+const { validTradeId, maxTrades } = require('../../core/order-ids')
 
 module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews) {
   const { belongs, refId, orderNumber, validUser, query, range, requireRole, attempts, isBound, tradeIds,
@@ -209,7 +210,7 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
       ctx.role==='finance' ? null : ctx.read('rights',subject),
       ctx.role==='support'?[]:query(ctx,'transactions',cmd.and([{kind:'intent',action:'replace',appid:ctx.appid,env:0,openid:order.openid},
         cmd.or([{orderId:id},{ sourceId:id }])]),12),
-      query(ctx,'ledger',{orderId:id,kind:'refundCase'},12),
+      query(ctx,'ledger',{orderId:id,kind:cmd.in(['refundCase','refundCommand'])},maxTrades*2),
       query(ctx,'tasks',{kind:'check',orderId:id},12,[['createdAt','desc']])
     ])
     const view=orderView(ctx,order,map), ps=receipts(order,map)
@@ -223,11 +224,12 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
     add(order.paymentVerifiedAt,'服务端发现付款依据')
     const details=trades.map(t=>{
       const a=map.get(t)||{}, charge=ps.find(v=>v.tradeId===t)
-      const record=ledger.find(r=>r.tradeId===t && r.appid===ctx.appid && r.scope===ctx.scope)
+      const byKind=kind=>ledger.find(r=>r.kind===kind && r.tradeId===t && r.appid===ctx.appid && r.scope===ctx.scope)
+      const record=byKind('refundCase'), command=byKind('refundCommand')
       const pending=record?.status==='open' && charge && charge.refundAmount<charge.amount
       const reserved=pending ? Math.max(0,(record.requested+record.before)-charge.refundAmount) : 0
       const task=tasks.find(r=>r.tradeId===t && r.appid===ctx.appid && r.scope===ctx.scope)
-      const requested=!!((pending && reserved) || charge?.pendingRefund)
+      const requested=!!(command?.active || (pending && reserved) || charge?.pendingRefund)
       const proof=charge && !charge.conflict
       const maxRefund=proof && !requested ? Math.max(0,charge.amount-charge.refundAmount) : 0
       add(a.createdAt,'签发付款参数',t)
@@ -236,6 +238,7 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
       add(charge?.startsAt,copy.start,t)
       for (const r of charge?.parts || []) add(r.at,(r.manual?'退款（补录） ':'成功退款 ')+money(r.amount),t)
       add(record?.createdAt,'售后登记',t)
+      add(command?.createdAt,'确认微信退款',t)
       add(task?.createdAt,'发起单笔核验',t)
       const hasGrant=rights?.grants?.some(g=>g.orderId===id&&(g.tradeId||order.paidTradeId||id)===t)
       const grant=charge?.refunded?'已全退':charge?.granted
@@ -246,11 +249,11 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
           ? {checkId:task.requestId,retryAt:task.leaseUntil||0}:{}),
         task:task?.status==='queued'&&task.expiresAt<=ctx.now?'expired':task?.status||'',requested, reserved, maxRefund, recordId:reserved?record.requestId:'',
         claimState:!record?'':record.status==='released'?'已关闭登记':reserved?'待平台结果':'退款已核对',
-        payment:charge||null,
+        payment:charge||null,...direct.refundView(ctx,order,a,t,command,maxRefund,charge),
         channelName:charge?.channelName||'渠道待核实', needsEvidence:!!a.awaitingSince&&!charge?.transactionId,
         receiptNote:charge?.granted?(charge.needsAck?'回执待确认':'无需补回执'):'—',
         aftersale:charge?.channel==='ios'?'用户在 Apple 渠道申请，结果以渠道确认为准。':
-          charge?.channel==='wx'?'负责人在微信公众平台的虚拟支付订单中办理，返回此处核对结果。':
+          charge?.channel==='wx'?(order.protocol===2?'请按对应的付款记录核对退款进度。':'历史订单请在微信公众平台办理退款。'):
             '原记录缺少渠道，先核实原付款与渠道，再到对应平台办理。'}
     })
     return {...view, days:order.days, productId:order.productId, nextCheckAt:time(order.nextCheckAt), updatedAt:time(order.updatedAt),
@@ -284,7 +287,8 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
   }
   async function act(ctx,p) {
     requireRole(ctx)
-    const memo=reason(ctx,p),t=p.tradeId,id=p.orderId
+    const optional=ctx.action==='orders.submitRefund' && (p.reason==null || typeof p.reason==='string' && !p.reason.trim())
+    const memo=reason(ctx,optional?{reason:'微信退款'}:p),t=p.tradeId,id=p.orderId
     if (!orderNumber(id)||!refId(t)) return missing(ctx)
     ctx.audit({targetId:id,reason:memo,summary:'处理商户单号尾号 '+t.slice(-4)})
     return ctx.atomic(async tx=>{
@@ -293,6 +297,7 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
       const a = o.protocol===2?await ctx.read('transactions',attemptKey(ctx,t),tx):null
       if(o.protocol===2&&!isBound(ctx,o,a)) return missing(ctx)
       if(ctx.action==='orders.check') {
+        if(await ctx.read('tasks',ctx.requestId,tx))ctx.fail('CONFLICT','操作编号已使用')
         const last=await ctx.read('ledger',taskId(ctx,id,t),tx)
         const job=last && await ctx.read('tasks',last.requestId,tx)
         if(last && (last.createdAt+60000>ctx.now || job?.status==='queued' && job.expiresAt>ctx.now)) ctx.fail('CHECK_BUSY','此笔已安排核验，请稍后查看')
@@ -302,7 +307,7 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
         await ctx.ref('ledger',taskId(ctx,id,t),tx).set({data:{kind:'checkLease',orderId:id,createdAt:ctx.now,requestId:ctx.requestId}})
         return {queued:true,id:ctx.requestId}
       }
-      if(!['orders.refund','orders.release'].includes(ctx.action))ctx.fail('FORBIDDEN','无法处理此请求')
+      if(!['orders.refund','orders.release','orders.submitRefund'].includes(ctx.action))ctx.fail('FORBIDDEN','无法处理此请求')
       const charge=receipts(o,new Map(a?[[t,a]]:[])).find(r=>r.tradeId===t)
       if(!charge||charge.conflict||charge.pendingRefund||charge.refunded||charge.refundAmount>=charge.amount) {
         ctx.fail('NOT_REFUNDABLE','请先核对这笔付款和平台退款进度')
@@ -316,6 +321,9 @@ module.exports = function createAdminOrders(core,copy,accessForOrder,timeReviews
       }
       if(active) ctx.fail('ALREADY_RESERVED','已有退款登记，先核对原登记')
       if (!fee(p.amount)||p.amount>charge.amount-charge.refundAmount) ctx.fail('AMOUNT','金额超出当前可登记上限')
+      const command=await ctx.read('ledger',direct.pointerId(ctx.key,id,t),tx)
+      if(command?.active)ctx.fail('ALREADY_RESERVED','请先查询原退款结果')
+      if(ctx.action==='orders.submitRefund')return direct.enqueue(ctx,tx,o,a,p,memo)
       const record={kind:'refundCase',appid:ctx.appid,scope:ctx.scope,orderId:id,tradeId:t,actorId:ctx.actorId,
         createdAt:ctx.now,requestId:ctx.requestId,status:'open',requested:p.amount,before:charge.refundAmount,reason:memo}
       await ctx.ref('ledger',key,tx).set({data:record})

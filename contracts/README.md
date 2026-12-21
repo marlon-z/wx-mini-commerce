@@ -18,3 +18,9 @@
 独立回归在 [tests](../tests)，包括两种授权、苹果退款凭据、客户端中断、权限和报表。接入侧另用旧客户端回归，不把真实记录或密钥提交到本库。
 
 [独立服务装配](../modules/runtime/README.md)说明单函数入口、角色、业务扩展与权益策略。[独立入口清单](standalone.json)仅列出分服务宿主不加载的三个装配文件，业务工厂仍由各宿主按实际引用登记。
+
+## 1.6 负责人退款（兼容新增）
+
+- `orders.detail` 的 trades 增加 canSubmitRefund、refundState、refundHint、refundTaskAmount 和可选 refundTaskId。以服务端逐笔授权和 maxRefund 为准。
+- `orders.submitRefund` 请求示例为 `{orderId,tradeId,version,amount:400,refundReason:'3',reason:'用户申请'}`，金额单位为分。只能以原请求 ID 重试同一载荷。返回 `{queued:true,id}` 表示记录了申请。旧 `orders.refund` 仍只登记。
+- `checkPaymentTask` 仅传 taskId。返回 status 和 outcome。queued、processing、uncertain 均未确认成功。failed 需先核对再新申请。completed 搭配 partial 或 refunded 表示本次所选交易的部分或全部退款。详见[退款决策](../docs/decisions/2026-12-21-owner-refunds.md)。

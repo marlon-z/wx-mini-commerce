@@ -3,6 +3,10 @@
   <block wx:if="{{!retrying}}">
   <view wx:if="{{person}}" class="adm-sub">{{person.user}} · {{person.title}} · {{person.until}}</view>
   <view wx:if="{{form.grantText}}" class="note">{{form.grantText}}</view>
+  <block wx:if="{{form.mode==='submitRefund'}}">
+    <view class="adm-sub">{{order.title}} · 微信普通支付</view>
+    <view class="adm-meta">商户单号</view>
+  </block>
   <view wx:if="{{form.tradeId}}" class="adm-code">{{form.tradeId}}</view>
   <view wx:if="{{form.mode==='check' && form.checkHint}}" class="adm-sub">{{form.checkHint}}</view>
   <view wx:if="{{editingNote}}" class="adm-meta">{{editingNote}}</view>
@@ -37,6 +41,14 @@
     <view class="note">{{form.hint}}</view>
     <label>申请金额 · 可登记 {{form.cap}}</label>
     <input class="adm-input" value="{{form.amount}}" type="digit" placeholder="单位为元" data-field="amount" bindinput="edit"/>
+  </block>
+  <block wx:if="{{form.mode==='submitRefund'}}">
+    <label>退款金额（元） · 可退 {{form.cap}}</label>
+    <input class="adm-input" value="{{form.amount}}" type="digit" placeholder="请输入退款金额" data-field="amount" bindinput="edit" disabled="{{busy}}"/>
+    <label>退款原因</label>
+    <picker mode="selector" range="{{form.reasons}}" value="{{form.refundReason * 1}}" data-field="refundReason" bindchange="edit" disabled="{{busy}}">
+      <view class="adm-row adm-input"><text>{{form.reasons[form.refundReason]}}</text><text class="adm-link">更改</text></view>
+    </picker>
   </block>
   <block wx:if="{{form.mode==='product'}}">
     <view class="preview">
@@ -94,12 +106,12 @@
   </block>
   <block wx:if="{{form.mode!=='product'}}">
     <label>备注（选填）</label>
-    <textarea class="adm-input" value="{{form.reason}}" data-field="reason" bindinput="edit" maxlength="120" placeholder="留空按操作名称记录，勿填个人信息"/>
+    <textarea class="adm-input" value="{{form.reason}}" data-field="reason" bindinput="edit" disabled="{{busy}}" maxlength="120" placeholder="留空按操作名称记录，勿填个人信息"/>
   </block>
   </block>
   <view class="adm-error" wx:if="{{error}}">{{error}}</view>
   <view class="actions">
     <button class="adm-btn secondary" disabled="{{busy}}" bindtap="dismiss">返回</button>
-    <button class="adm-btn" disabled="{{busy}}" loading="{{busy}}" bindtap="submit">{{retrying?'核对原操作':form.mode==='product'?'保存草稿':person?'预览调整':'下一步'}}</button>
+    <button class="adm-btn" disabled="{{busy}}" loading="{{busy}}" bindtap="submit">{{retrying?'核对原操作':form.mode==='submitRefund'?'核对退款 '+form.refundAmountText:form.mode==='product'?'保存草稿':person?'预览调整':'下一步'}}</button>
   </view>
 </view>

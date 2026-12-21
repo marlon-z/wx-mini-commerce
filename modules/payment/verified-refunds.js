@@ -92,14 +92,28 @@ function createRefundVerifier({ configuration, queryOrder, receiptOrder, ledger,
     }
     if (RetCode !== 0 || refund.status !== 8) return { acknowledged: false, state: order.state }
 
+    return confirmRefund({config,order,attempt,receipt:refund,tradeId:MchOrderId,platformId:WxOrderId,
+      amount:RefundFee,event})
+  }
+
+  // Both callers have queried and matched a successful refund receipt. Bind it
+  // to the original payment before passing either proof to the same ledger.
+  async function confirmRefund({config,order,attempt,receipt,tradeId:MchOrderId,platformId:WxOrderId,
+    amount:RefundFee,event,before=0}) {
+    const refund={...receipt},origin=refund.refund_info
+    delete refund.refundedAt
+    const settled = attempt ? attempt.refundSettled : order.state === 'refunded' && !order.reviewReason
     const platform = await queryOrder(config, order, { order_id: MchOrderId })
     verifyPaymentOrder(platform, MchOrderId, attempt ? { ...order, platformId: attempt.platformId } : order, WxOrderId)
     if (attempt && (platform.env_type !== 1 || (attempt.orderType != null && attempt.orderType !== platform.order_type))) throw Error('REFUND_DETAILS_MISMATCH')
     if (refund.order_type !== platform.order_type + 1 || platform.paid_fee !== order.price ||
         !Number.isSafeInteger(platform.left_fee) || platform.left_fee < 0 ||
-        platform.paid_fee - platform.left_fee < RefundFee) return { acknowledged: false, state: order.state }
+        platform.paid_fee - platform.left_fee < before + RefundFee) return { acknowledged: false, state: order.state }
     // Only bind a timestamp after both signed lookups match the notification.
-    const success = owner.paidAt ? at : successTime(event, platform.paid_time * 1000, Date.now())
+    const paidAt=(attempt||order).paidAt || platform.paid_time*1000
+    const success = event ? successTime(event,paidAt,Date.now()) :
+      Number.isSafeInteger(refund.paid_time) && refund.paid_time*1000>=paidAt &&
+      refund.paid_time*1000<=Date.now() ? refund.paid_time*1000 : 0
     if (success && refund.env_type === 1 && platform.env_type === 1 &&
         origin?.mch_pay_order === MchOrderId && origin.pay_order === WxOrderId) {
       refund.refundedAt = success
@@ -125,7 +139,7 @@ function createRefundVerifier({ configuration, queryOrder, receiptOrder, ledger,
     return { acknowledged: state === 'refunded', state }
   }
 
-  return { refundReceipts, confirmedFullRefund, syncRefundEvent }
+  return { refundReceipts, confirmedFullRefund, syncRefundEvent, confirmRefund }
 }
 
 module.exports = { createRefundVerifier }

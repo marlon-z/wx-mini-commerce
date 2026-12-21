@@ -3,6 +3,7 @@
 // supplied by the host. The SDK has no global configuration or client router.
 const { randomBytes } = require('node:crypto')
 const { verifyPaymentOrder } = require('./verify-transaction')
+const { createRefundCommands } = require('./refund-commands')
 const { createRefundVerifier } = require('./verified-refunds')
 const { createLegacyLedger } = require('./legacy-ledger')
 const { createLegacySync } = require('./legacy-payment')
@@ -24,7 +25,7 @@ function createPayment({ store, checkout, attempts, ledger, center, catalog, cha
       cards.some(c => c.id === order.cardId && c.price === order.price && c.days === order.days)
   })
   const { applyOrder } = legacy
-  const { refundReceipts, confirmedFullRefund, syncRefundEvent } = createRefundVerifier({
+  const { refundReceipts, confirmedFullRefund, syncRefundEvent, confirmRefund } = createRefundVerifier({
     configuration, queryOrder, receiptOrder, ledger, legacy
   })
   const syncLegacy = createLegacySync({
@@ -139,6 +140,7 @@ function createPayment({ store, checkout, attempts, ledger, center, catalog, cha
   }
 
   return { products, paymentEnv, createOrder, syncOrder, syncKnownOrder, syncDeliveryEvent, syncRefundEvent, recalculate, applyOrder,
+    refunds:createRefundCommands({configuration,channel,receiptOrder,confirmRefund}),
     configured: () => Boolean(configuration()) }
 }
 

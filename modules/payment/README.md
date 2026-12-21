@@ -56,3 +56,7 @@ node --test tests/payment.test.js tests/ios-receipts.test.js tests/benefits-buyo
 ```
 
 运行中遇到旧格式回执时，仅按完全匹配的支付尝试、退款编号与金额恢复已知日期。未知日期留待核对。苹果原单状态 5 且缺少退款关联字段时，保留权益并继续核对。原单已确认为状态 8 且余额为零时，定时补查可按凭据撤销对应权益。
+
+## 普通虚拟支付退款申请
+
+[退款命令](refund-commands.js)只供受控任务执行。支付凭据复核、单次发送与原退款单查询分开，使用[微信退款](https://developers.weixin.qq.com/miniprogram/dev/server/API/VirtualPayment/api_refund_order)与[微信查单](https://developers.weixin.qq.com/miniprogram/dev/server/API/VirtualPayment/api_query_order)。主动查证和回调共用[最终核验](verified-refunds.js)。详见[数据与恢复约定](../../docs/decisions/2026-12-21-owner-refunds.md)。

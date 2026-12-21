@@ -8,9 +8,11 @@ const bill=require('./bill')
 const f=require('./format')
 const orderSearch=require('./order-search')
 const issues=require('./issues')
+const refund=require('./refund')
 const lifetime=require('./lifetime')
 const changes=require('./changes')
 const canResolve=role=>role==='owner'&&api.can('finance.resolve')
+const canSubmitRefund=role=>role==='owner'&&target.dev===false&&!target.offline&&!exercise.enabled&&api.can('orders.submitRefund')
 const route='/admin/commerce/index?section='
 const dataset=e=>e.currentTarget.dataset
 const toast=title=>wx.showToast({title,icon:'none'})
@@ -21,7 +23,7 @@ const confirm=(title,content,confirmText='确认')=>new Promise(resolve=>wx.show
 const extra=require('./extensions')
 const settings={orders:'订单明细',members:'会员档案',rights:'权益调整'}
 const actions={check:'核对支付结果',refund:'登记退款',release:'关闭退款登记',upgrade:'升级会员',
-  outcome:'确认核对结果',
+  submitRefund:'发起退款',outcome:'确认核对结果',
   days:'补偿会员天数',revoke:'撤销人工授权',product:'编辑会员卡',publish:'发布商品版本',
   ...extra.actions,export:'导出收支明细',bill:'确认核对结果'}
 const modes={
@@ -80,7 +82,7 @@ Page({
       this.setData({shield:false,tabs,role,memberMode,today:f.date(Date.now()),canEdit:api.can('products.save'),
         canPublish:api.can('products.publish'),...extra.capabilities(api.can),canAdjust:api.can('members.adjust'),
         canExport:api.can('finance.export'),exportCaption:bill.caption,canImport:api.can('finance.import'),canCheck:api.can('orders.check'),
-        canRefund:api.can('orders.refund'),canRelease:api.can('orders.release'),canResolve:canResolve(role),showMembers:api.can('members.detail')})
+        canSubmitRefund:canSubmitRefund(role),canRelease:api.can('orders.release'),canResolve:canResolve(role),showMembers:api.can('members.detail')})
       if(this.restoreScroll&&this.prepared){
         const previous=this.restoreScroll
         this.restoreScroll=0
@@ -92,7 +94,8 @@ Page({
         this.changed=false
         this.setData({form:null,editing:false,error:'导出权限已变化，请重新进入'})
       }
-      if(issues.isResolution(this.data.form?.mode)&&!canResolve(role)){
+      if((issues.isResolution(this.data.form?.mode)&&!canResolve(role))||
+        (this.data.form?.mode==='submitRefund'&&!canSubmitRefund(role))){
         this.unconfirmed=null
         this.changed=false
         this.setData({form:null,editing:false,retrying:false,error:'处理权限已变化，请重新进入'})
@@ -372,15 +375,31 @@ Page({
   onPageScroll(e){this.scroll=e.scrollTop},
   async dismiss(skip=false){
     if(this.data.busy)return
-    if(skip!==true&&this.changed&&!await confirm('放弃修改？','尚未提交的内容将丢失。','放弃修改'))return
+    const refresh=this.unconfirmed?.action==='orders.submitRefund'
+    if(skip!==true&&!refresh&&this.changed&&!await confirm('放弃修改？','尚未提交的内容将丢失。','放弃修改'))return
     this.changed=false
     this.unconfirmed=null
     this.setData({editing:false,retrying:false,form:null,error:''})
+    if(refresh)return this.load()
     wx.pageScrollTo({scrollTop:this.returnScroll||0,duration:0})
   },
   edit(e){
     const field=dataset(e).field
     if(!/^[a-zA-Z]+$/.test(field))return
+    if(this.data.form?.mode==='submitRefund'){
+      if(this.data.busy||this.data.retrying||!['amount','reason','refundReason'].includes(field))return
+      if(field==='amount'){
+        const amount=e.detail.value
+        this.changed=true
+        return this.setData({'form.amount':amount,'form.refundAmountText':refund.amountText(amount,this.data.form.maxRefund),error:''})
+      }
+      if(field==='refundReason'){
+        const value=String(e.detail.value)
+        if(!/^[0-5]$/.test(value))return
+        this.changed=true
+        return this.setData({'form.refundReason':value,error:''})
+      }
+    }
     if(issues.isResolution(this.data.form?.mode)){
       const {busy,retrying,form}=this.data
       if(busy||retrying)return
@@ -435,6 +454,11 @@ Page({
   action(e){
     const {mode,idx,key}=dataset(e)
     const {person,order}=this.data
+    if(mode==='submitRefund'){
+      const trade=order?.trades[Number(idx)]
+      if(!this.isVisible||this.data.shield||!canSubmitRefund(this.data.role)||!refund.canSubmit(trade))return
+      return this.openForm(mode,refund.form(order,trade))
+    }
     if(order){
       const t=order.trades[Number(idx)]
       if(!t)return
@@ -549,6 +573,13 @@ Page({
         action='finance.resolve'
         payload=resolution.payload
         prompt=resolution.prompt
+      }else if(mode==='submitRefund'){
+        if(this.data.shield||!canSubmitRefund(this.data.role))throw Error('退款权限已变化，请重新进入')
+        const request=refund.prepare(order,v,reason)
+        action='orders.submitRefund'
+        payload=request.payload
+        prompt=request.prompt
+        title='确认退款 '+f.money(payload.amount)
       }else if(['check','refund','release'].includes(mode)){
         payload={...payload,orderId:order.id,tradeId:v.tradeId,version:order.version,recordId:v.recordId}
         if(mode==='refund'){
@@ -595,36 +626,44 @@ Page({
         prompt='核对 '+invoice.count+' 行，共 '+invoice.total+' 项差异。\n'+modes.bill
       }
       if(reason&&reason!==operation)prompt+='\n备注　'+reason
-      if(!action||!this.isVisible||!await confirm(mode==='product'?'保存商品草稿':title,prompt)||!this.isVisible)return
+      if(!action||!this.isVisible||!await confirm(mode==='product'?'保存商品草稿':title,prompt,mode==='submitRefund'?'确认退款':'确认')||!this.isVisible)return
+      if(mode==='submitRefund'&&(!this.valid(seq)||this.data.shield||!canSubmitRefund(this.data.role)))return
       if(issues.isResolution(mode)&&(!this.valid(seq)||this.data.shield||this.data.form?.key!==v.key))return
       this.unconfirmed={action,payload,token:api.requestId(),actor:this.actor,mode,invoice}
       await this.commit()
     }catch(err){this.fail(err)}
     finally{this.setData({busy:false})}
   },
-  async runCheck(taskId){
+  async runCheck(taskId,isRefund=false){
+    if(isRefund&&(!canSubmitRefund(this.data.role)||!taskId||this.data.shield||!this.isVisible))return '请重新进入订单查看退款'
     if(target.dev)return '已排队，稍后查看'
-    if(!api.can('orders.check')||!taskId||this.data.shield||!this.isVisible)return '请重新进入订单核对'
+    if(!isRefund&&(!api.can('orders.check')||!taskId||this.data.shield||!this.isVisible))return '请重新进入订单核对'
     try{
       const data={action:'checkPaymentTask',taskId}
       const result=target.invoke?await target.invoke('order',data):
         (await wx.cloud.callFunction({name:target.order,config:{env:target.env},data})).result
+      if(isRefund)return refund.resultMessage(result)
       if(result?.status==='completed')return '交易核验已执行'
       if(result?.status==='queued')return '暂未确认，请稍后继续核对'
       if(result?.error==='DENIED')return '请核对管理权限'
     }catch(_){return '结果待确认，请刷新订单'}
     return '核对未完成，请刷新订单'
   },
-  async continueCheck(e){
-    const {busy,loading,order}=this.data
-    if(target.dev||busy||loading||!api.can('orders.check'))return
+  continueRefund(e){return this.continueCheck(e,true)},
+  async continueCheck(e,isRefund=false){
+    const {busy,loading,editing,order,role,shield}=this.data
+    if(!this.isVisible||shield||target.dev||busy||loading||editing)return
     const row=order?.trades[Number(dataset(e).idx)]
-    if(!row?.checkId)return
-    if(row.retryAt>Date.now())return toast('可于 '+f.time(row.retryAt)+' 后重试')
+    if(isRefund){
+      if(!canSubmitRefund(role)||!refund.canQuery(row))return
+    }else{
+      if(!api.can('orders.check')||!row?.checkId)return
+      if(row.retryAt>Date.now())return toast('可于 '+f.time(row.retryAt)+' 后重试')
+    }
     const seq=this.seq
     this.setData({busy:true})
     let message
-    try{message=await this.runCheck(row.checkId)}
+    try{message=await this.runCheck(isRefund?row.refundTaskId:row.checkId,isRefund)}
     finally{this.setData({busy:false})}
     changes.markChanged()
     if(!this.valid(seq))return
@@ -637,10 +676,11 @@ Page({
       let result
       try{
         if(action==='finance.resolve'&&!canResolve(this.data.role))throw Error('处理权限已变化，请重新进入')
+        if(action==='orders.submitRefund'&&!canSubmitRefund(this.data.role))throw Error('退款权限已变化，请重新进入')
         result=await api.write(action,payload,token)
       }catch(err){
         if(['UNKNOWN_RESULT','UNAVAILABLE','BUSY'].includes(err.code)){
-          this.setData({retrying:true,error:'尚未确认结果。请核对原操作，避免重复提交。'})
+          this.setData({retrying:true,error:mode==='submitRefund'?'退款结果待确认。请核对原操作，勿重复退款。':'尚未确认结果。请核对原操作，避免重复提交。'})
           return
         }
         this.unconfirmed=null
@@ -650,6 +690,8 @@ Page({
       if(this.actor!==actor)return
       this.unconfirmed=null
       const checked=mode==='check'?await this.runCheck(result.id):''
+      const refundMessage=mode==='submitRefund'?(result?.queued&&result.id?
+        await this.runCheck(result.id,true):refund.resultMessage(result)):''
       if(action==='finance.resolve'||action.startsWith('orders.')){
         changes.markChanged()
         if(this.target?.orderId===payload.orderId)this.target.tradeId=payload.tradeId
@@ -661,7 +703,7 @@ Page({
         this.setData({invoice:{...invoice,completed:result.completed}})
         toast('已确认核对结果')
       }else{
-        const messages={check:checked,product:'草稿已保存',refund:'已登记，待平台办理',outcome:'已确认核对结果'}
+        const messages={check:checked,submitRefund:refundMessage,product:'草稿已保存',refund:'已登记，待平台办理',outcome:'已确认核对结果'}
         toast(messages[mode]||'已保存')
         if(this.isVisible)await this.load()
         else this.setData({loading:true})

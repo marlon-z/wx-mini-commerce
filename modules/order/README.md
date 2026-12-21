@@ -7,3 +7,5 @@
 - 关闭、退出与主动核验只由订单用例调用既有尝试和账本。管理复查只接受已审计的任务 ID。订单模块不能自行向支付平台发起退款。
 - 示例为 `handle({action:'orderHistory', orderProtocol:2, numberedTrades:true}, verifiedWx)`。预期只返回本使用者的订单及当前可用操作。用 `node --test tests/benefits-buyout.test.js tests/client.test.js` 验证。
 - 修改涉及核验、凭据绑定或账本时按依赖表同时构建 Order 和 Payment，回退需检查历史格式及回调兼容性。
+
+`checkPaymentTask` 复用任务编号及负责人鉴权，区分 check 与 refund。退款仅消费 Admin 审计过的任务，支付模块负责预检、请求和结果核验。退避、时效、并发与回退见[退款决策](../../docs/decisions/2026-12-21-owner-refunds.md)。

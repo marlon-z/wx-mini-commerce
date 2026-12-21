@@ -2,6 +2,7 @@ const {screen,api,stamp}=require('./page')
 const groups={orders:'订单',members:'会员',products:'商品',finance:'财务',studio:'工作台',
   staff:'人员',audit:'操作审计',...require('../application').auditGroups}
 const names={list:'查询列表',detail:'查看详情',get:'查看',copy:'复制',check:'核验',checkResult:'交易核验结果',resolve:'收支时间核对',refund:'登记退款',release:'处理',
+  submitRefund:'发起退款',refundResult:'退款结果',
   preview:'预览',adjust:'调整',compare:'核对',report:'报表',import:'导入',export:'导出',assign:'授权变更',create:'新建',
   update:'更新',publish:'发布',save:'保存',search:'查找',version:'版本记录',overview:'概览',apply:'恢复领取权益',find:'查领取凭据'}
 const states={completed:'已完成',started:'处理中',failed:'失败'}

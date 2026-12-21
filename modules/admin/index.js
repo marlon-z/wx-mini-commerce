@@ -38,6 +38,7 @@ function createTradeAdmin({cards, fallbackTitle='商品', labels={}, financeEnab
     'orders.copy': route(trade,orders.authorizeCopy)
   }
   if (reviewEnabled) actions['orders.check'] = route(owner,orders.act,true)
+  if (financeEnabled && reviewEnabled) actions['orders.submitRefund']=route(owner,orders.act,true)
   if (financeEnabled) Object.assign(actions,{
     'orders.refund':route(owner,orders.act,true),
     'orders.release':route(owner,orders.act,true),
