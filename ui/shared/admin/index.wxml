@@ -1,0 +1,130 @@
+<import src="./studio/state.wxml"/>
+<page-nav title="{{title}}" step="{{step}}" bind:back="onPageBack"/>
+<template is="gate" data="{{locked,gateError}}"/>
+<view wx:if="{{role}}" class="adm-page {{locked ? 'st-hidden' : ''}}">
+  <template is="state" data="{{loading,error}}"/>
+  <button wx:if="{{canSearch}}" size="mini" class="adm-reset search st-block" bindtap="jump" data-id="search">
+    <view class="lens" aria-hidden="true"></view><text>查订单号、流水或用户 ID</text>
+  </button>
+  <view wx:if="{{role !== 'support'}}" class="period st-block">
+    <button wx:for="{{periods}}" wx:key="*this" size="mini" disabled="{{loading}}" class="adm-reset day {{period === index ? 'selected' : ''}}" bindtap="selectPeriod" data-i="{{index}}">{{item}}</button>
+  </view>
+  <view wx:if="{{custom}}" class="adm-card">
+    <view class="st-field">
+      <picker mode="date" value="{{start}}" end="{{today}}" data-field="start" bindchange="pickDate"><view class="adm-input st-picker">{{start}}</view></picker>
+      <text class="adm-meta">至</text>
+      <picker mode="date" value="{{end}}" start="{{start}}" end="{{today}}" data-field="end" bindchange="pickDate"><view class="adm-input st-picker">{{end}}</view></picker>
+    </view>
+    <button size="mini" class="adm-btn st-more st-spaced" bindtap="applyPeriod">查看期间数据</button>
+  </view>
+  <view wx:if="{{!readyData && loading}}" class="adm-card adm-empty">正在汇总工作台</view>
+  <block wx:if="{{readyData}}">
+    <view wx:if="{{failed || partial}}" class="adm-card st-alert adm-sub">
+      <view wx:if="{{failed}}">{{failed}}暂未加载，刷新后重试</view>
+      <view wx:if="{{partial}}">仅展示已核对的数据，统计尚不完整</view>
+    </view>
+    <view wx:if="{{figures}}" class="hero st-block adm-digits">
+      <view class="hero-head">
+        <text>期间 · {{dates}}</text>
+        <button size="mini" class="adm-reset visibility" bindtap="toggleMoney">{{hidden ? '显示金额' : '隐藏金额'}}</button>
+      </view>
+      <view class="money-grid">
+        <button wx:for="{{figures}}" wx:key="label" size="mini" class="adm-reset money" disabled="{{!canSeeMoney}}" data-id="{{item.id}}" data-period="{{true}}" data-all="{{item.all}}" bindtap="jump">
+          <text class="metric-label">{{item.label}}{{item.money ? '（元）' : ''}}</text>
+          <text class="metric {{item.tone}} {{item.large ? 'compact' : ''}}">{{hidden && item.money ? '****' : item.sign + item.value}}</text>
+        </button>
+      </view>
+      <view class="lifetime" wx:if="{{lifetime}}">
+        <view class="adm-row">
+          <text class="strong">累计盈利<text class="lifetime-scope">全部日期</text></text>
+          <text class="adm-meta" wx:if="{{lifetime.loading}}">读取中</text>
+          <text class="adm-meta" wx:elif="{{lifetime.notice}}">{{lifetime.notice}}</text>
+          <block wx:elif="{{lifetime.truncated}}">
+            <button size="mini" wx:if="{{canSeeMoney && lifetime.canBuild}}" class="adm-link" data-id="refunds" bindtap="jump">去对账页汇总</button>
+            <text wx:else class="adm-meta">待负责人汇总</text>
+          </block>
+          <text wx:else class="lifetime-value">{{hidden ? '****' : lifetime.net}}</text>
+        </view>
+      </view>
+      <view class="hero-foot adm-row">
+        <text>未扣手续费等成本 · {{cutoff}}</text>
+        <button size="mini" wx:if="{{canSeeMoney && unknownCount>0}}" class="adm-link" data-id="untimed" data-period="{{true}}" bindtap="jump">待处理 {{unknownCount}} 笔</button>
+      </view>
+    </view>
+    <view wx:if="{{canMonitor}}" class="adm-card res-card">
+      <view class="st-heading">
+        <view class="adm-title">云资源<text class="res-scope">全环境</text></view>
+        <button size="mini" class="adm-link" data-id="health" bindtap="jump">查看详情</button>
+      </view>
+      <view wx:if="{{!resources}}" class="adm-meta">正在读取套餐用量</view>
+      <view wx:elif="{{!resources.ready}}" class="adm-meta">{{resources.notice}}</view>
+      <block wx:else>
+        <view class="res-grid">
+          <view class="res-circle {{resources.tone}}" style="background-image:conic-gradient(currentColor {{resources.leftAngle}}deg, var(--cm-meter-track) 0deg)">
+            <view class="res-center"><text class="res-pct">{{resources.leftPercent}}</text><text class="res-caption">剩余</text></view>
+          </view>
+          <view class="res-numbers">
+            <view class="adm-meta">本期已用 / 总点数</view>
+            <view class="res-total adm-digits">{{resources.used}}<text class="res-limit"> / {{resources.limit}}</text></view>
+            <view class="adm-sub">剩余 {{resources.left}} 点</view>
+          </view>
+        </view>
+        <view class="res-detail">
+          <view wx:for="{{resources.brief}}" wx:key="name">
+            <view class="adm-meta">{{item.name}}</view><view class="res-unit adm-digits">{{item.value}}</view>
+          </view>
+        </view>
+        <view class="res-foot">{{resources.stale ? '上次同步' : '查询于'}} {{resources.readAt}} · 统计有延迟</view>
+      </block>
+    </view>
+    <view wx:if="{{members}}" class="adm-card">
+      <view class="adm-title">会员情况</view><view class="adm-meta">截至 {{cutoff}}</view>
+      <view class="stats">
+        <button wx:for="{{members}}" wx:key="filter" size="mini" class="adm-reset stat" disabled="{{!canSeeMembers}}" bindtap="jump" data-id="members" data-filter="{{item.filter}}" data-period="{{item.filter === 'new'}}">
+          <text class="value adm-digits">{{item.value}}</text><text class="caption">{{item.label}}</text>
+        </button>
+      </view>
+    </view>
+    <view wx:if="{{panel}}" class="adm-card">
+      <view class="st-heading">
+        <view><view class="adm-title">{{panel.title}}</view><text class="adm-meta">截至 {{cutoff}}</text></view>
+        <button size="mini" class="adm-link" bindtap="jump" data-id="{{panel.route}}">{{panel.link}}</button>
+      </view>
+      <block wx:if="{{panel.fields.length}}">
+        <view class="adm-row">
+          <text class="st-flag">{{panel.label}}</text><text class="adm-sub">{{panel.subtitle}}</text>
+        </view>
+        <view class="stats">
+          <button wx:for="{{panel.fields}}" wx:key="filter" size="mini" class="adm-reset stat" bindtap="jump" data-id="{{panel.route}}" data-filter="{{item.filter}}">
+            <text class="value adm-digits {{item.highlight ? 'st-strong' : ''}}">{{item.value}}</text><text class="caption">{{item.label}}</text>
+          </button>
+        </view>
+      </block>
+      <view wx:else class="empty-line adm-sub">{{panel.empty}}</view>
+    </view>
+    <view wx:if="{{extras.length}}" class="adm-card st-lines">
+      <view class="adm-title">扩展功能</view>
+      <button wx:for="{{extras}}" wx:key="id" class="adm-reset st-line" size="mini" data-id="{{item.id}}" bindtap="openExtension">
+        <text class="st-name st-grow">{{item.title}}</text><view class="st-arrow"></view>
+      </button>
+    </view>
+    <view wx:if="{{options.length}}" class="adm-card">
+      <view class="st-heading">
+        <text class="adm-title">快捷入口</text>
+        <button wx:if="{{!editing}}" size="mini" class="adm-link" bindtap="customize">调整</button>
+        <button wx:else size="mini" class="adm-link" bindtap="saveLinks">完成</button>
+      </view>
+      <view wx:if="{{editing}}" class="st-chip-row">
+        <button wx:for="{{options}}" wx:key="id" size="mini" class="adm-chip {{item.on ? 'active' : ''}}" data-id="{{item.id}}" bindtap="checkLink">
+          <view class="st-radio {{item.on ? 'checked' : ''}}"></view>{{item.label}}
+        </button>
+      </view>
+      <view wx:else class="quick">
+        <button wx:for="{{links}}" wx:key="id" size="mini" class="adm-chip" data-id="{{item.id}}" bindtap="jump">{{item.label}}<view class="entry-dot" wx:if="{{item.marker && markers[item.marker]}}"></view></button>
+        <view wx:if="{{!links.length}}" class="adm-meta">点击调整可添加常用入口</view>
+      </view>
+    </view>
+    <view class="adm-row adm-meta"><text>{{roleText}} · 北京时间</text><button size="mini" class="adm-link" bindtap="retry" disabled="{{loading || editing}}">刷新</button></view>
+  </block>
+</view>
+<admin-nav wx:if="{{!locked}}" active="home" markers="{{markers}}"/>

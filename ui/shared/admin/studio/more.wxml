@@ -13,7 +13,7 @@
         <view class="st-name">固定到工作台</view>
         <view class="adm-meta">{{pinHint}}</view>
       </view>
-      <switch aria-label="固定到工作台" checked="{{pinned}}" color="#214bc1" bindchange="pin"/>
+      <switch aria-label="固定到工作台" checked="{{pinned}}" color="{{cmTheme.primary}}" bindchange="pin"/>
     </view>
   </view>
   <view wx:for="{{groups}}" wx:key="title">

@@ -68,16 +68,20 @@ test('the preview is read-only, hides private content on exit and never exposes 
   assert.equal(home.onShareTimeline,undefined)
   assert.deepEqual(home.data.cards,[])
   await home.purchase()
-  const routes=['admin/index','admin/studio/more','admin/studio/team','admin/studio/audit','admin/studio/version']
+  const routes=['admin/index','admin/studio/search','admin/studio/resources','admin/studio/more',
+    'admin/studio/team','admin/studio/audit','admin/studio/version']
   for(const route of routes){
     const page=load(route)
     await page.onShow()
     assert.equal(page.data.locked,false,route+': '+page.data.gateError)
     assert.equal(page.data.error,'',route)
     if(route==='admin/index'){
+      assert.equal(page.data.readyData,true)
+      assert.equal(page.data.canSearch,true)
       assert.deepEqual(page.data.extras,[])
       assert.ok(page.data.links.every(link=>link.id!=='rights'))
     }
+    if(route==='admin/studio/resources')assert.equal(page.data.resources.ready,false)
     if(route==='admin/studio/version'){
       page.toggleGuide()
       assert.ok(page.data.aiOpen&&page.data.aiText)
@@ -107,6 +111,54 @@ test('the preview is read-only, hides private content on exit and never exposes 
   assert.equal((await invoke('admin',{action:'staff.assign'})).ok,false)
   assert.ok((await invoke('order',{action:'createOrder'})).error)
   assert.equal(requests(),0)
+})
+
+test('shared workbench respects host capabilities, carries date filters and reuses an authorized usage sample',async t=>{
+  const routes=[],calls=[]
+  const now=Date.now(),from=now-7*86400000
+  const profile={actorId:'local-owner',role:'owner',dev:false,permissions:[
+    'studio.overview','studio.search','ops.health','finance.report','orders.list','members.list','members.detail']}
+  const summary={from,to:now,asOf:now,failed:[],money:{gross:1200,refunds:100,net:1100,payers:1},
+    members:{active:4,newMembers:2,expiring:1}}
+  const sample={asOf:now,resources:{used:50,limit:200,calls:1500,fetchedAt:now}}
+  const {dir,load}=preview(t,{live:true,wx:{
+    navigateTo:({url})=>routes.push(url),
+    cloud:{init(){},async callFunction({data:{action}}){
+      calls.push(action)
+      const data=action==='studio.overview'?summary:action==='ops.health'?sample:{}
+      return {result:{ok:true,profile,data}}
+    }}
+  }})
+  const page=load('admin/index')
+  await page.onShow()
+  assert.equal(page.data.figures[2].value,'11.00')
+  assert.deepEqual(page.data.members.map(x=>x.filter),['active','new','expiring'])
+  assert.equal(page.data.resources.leftPercent,'75%')
+  assert.equal(page.data.extras.length,0)
+  assert.deepEqual(calls.sort(),['ops.health','profile','studio.overview'])
+  const jump=id=>page.jump({currentTarget:{dataset:{id}}})
+  jump('search')
+  const {take}=require(path.join(dir,'admin/studio/handoff'))
+  assert.deepEqual(take({ticket:routes[0].split('ticket=')[1]}),{from,to:now})
+  jump('health')
+  assert.equal(routes[1],'/admin/studio/resources')
+  const detail=load('admin/studio/resources')
+  await detail.onShow()
+  assert.equal(detail.data.resources.counters[2].value,'1500')
+  assert.equal(calls.filter(v=>v==='ops.health').length,1)
+  await detail.retry()
+  assert.equal(calls.filter(v=>v==='ops.health').length,2)
+  detail.onHide()
+  page.onHide()
+  profile.permissions=['studio.overview']
+  await detail.onShow()
+  assert.equal(detail.data.locked,true)
+  assert.equal(detail.data.resources,null)
+  await page.onShow()
+  assert.equal(page.data.canMonitor,false)
+  assert.equal(page.data.resources,null)
+  assert.equal(page.data.canSearch,false)
+  assert.equal(calls.filter(v=>v==='ops.health').length,2)
 })
 
 test('an unconfigured release cannot enter an offline owner session or override the target by URL',async t=>{

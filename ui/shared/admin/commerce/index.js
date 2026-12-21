@@ -1,3 +1,4 @@
+const cmTheme = require('../theme')
 const api=require('../api')
 const auditReason=require('../audit-reason')
 const {isTimelineScene}=require('../../utils/timeline')
@@ -18,7 +19,7 @@ const dataset=e=>e.currentTarget.dataset
 const toast=title=>wx.showToast({title,icon:'none'})
 const top=()=>wx.pageScrollTo({scrollTop:0,duration:0})
 const confirm=(title,content,confirmText='确认')=>new Promise(resolve=>wx.showModal({
-  title,content,confirmText,confirmColor:'#214bc1',success:r=>resolve(r.confirm),fail:()=>resolve(false)
+  title,content,confirmText,confirmColor:cmTheme.primary,success:r=>resolve(r.confirm),fail:()=>resolve(false)
 }))
 const extra=require('./extensions')
 const settings={orders:'订单明细',members:'会员档案',rights:'权益调整'}
@@ -31,7 +32,7 @@ const modes={
   outcome:'按确认时间入账，不会发起退款或改变会员权益。',
   refund:'这里只登记退款金额，实际退款请到对应渠道办理。',
   release:'仅限已核实申请失败或未提交平台。不会撤回已提交的渠道退款。',
-  upgrade:'定期会员顺延，永久会员立即生效。',
+  upgrade:require('../application').supportsPermanent===false?'定期会员顺延。':'定期会员顺延，永久会员立即生效。',
   days:'本次补偿独立记账。',
   ...extra.modes,
   revoke:'仅撤销选中的人工记录。原有订单、退款和其他有效权益保留。',
@@ -47,7 +48,7 @@ Page({
   ...extra.methods,
   exerciseTrade:exercise.exerciseTrade,
   buildLifetime:lifetime.buildLifetime,
-  data:{...empty,exercise:exercise.enabled,shield:true,busy:false,loading:true,section:'orders',tabs:[],memberMode:false,reportTabs,role:'',title:'交易',today:''},
+  data:{cmTheme,...empty,exercise:exercise.enabled,shield:true,busy:false,loading:true,section:'orders',tabs:[],memberMode:false,reportTabs,role:'',title:'交易',today:''},
   onLoad(raw){
     if(wx.hideShareMenu)wx.hideShareMenu({menus:['shareAppMessage','shareTimeline'],fail(){}})
     this.input=handoff.take(raw)

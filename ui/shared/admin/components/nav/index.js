@@ -1,3 +1,4 @@
+const cmTheme = require('../../theme')
 const api = require('../../api')
 const app=require('../../application')
 const items = [
@@ -65,7 +66,7 @@ Component({
       if (!area.some(p=>p.data.editing)) return go()
       wx.showModal({
         title: '放弃尚未保存的修改？', content: '切换栏目后修改将丢失。',
-        confirmText: '放弃修改', confirmColor: '#b12b36',
+        confirmText: '放弃修改', confirmColor: cmTheme.danger,
         success: res => res.confirm ? go() : done(), fail: done
       })
     }

@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "云资源",
+  "enablePullDownRefresh": true,
+  "enableShareAppMessage": false,
+  "enableShareTimeline": false,
+  "usingComponents": {
+    "page-nav": "/components/page-nav/page-nav"
+  }
+}

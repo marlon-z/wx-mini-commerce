@@ -10,11 +10,12 @@ const links = {
   ...format.links,products:['商品','products.list'],
   members:['用户与会员','members.detail'],rights:['权益调整','members.adjust'],...extra.links
 }
+const permanent=require('../application').supportsPermanent !== false
 const memberSections=['members','rights',...Object.keys(extra.links)]
 const options={
   orders:format.orderFilters(cards,itemLabel),
   members:{
-    filter:['会员状态',{active:'有效会员',permanent:'永久会员',term:'定期会员',expiring:'7 天内到期',expired:'已到期',trial:'体验会员',new:'期间新增'}],
+    filter:['会员状态',{active:'有效会员',...(permanent?{permanent:'永久会员'}:{}),term:'定期会员',expiring:'7 天内到期',expired:'已到期',trial:'体验会员',new:'期间新增'}],
     card:[itemLabel,cards],source:['来源',{paid:'购买',...extra.sourceLabels,manual:'人工授权',compensation:'售后补偿',multiple:'多种来源',unknown:'历史不明'}],
     dateField:['期间筛选',{firstPaid:'首次付费',lastPaid:'最近付费',firstAt:'首次权益'}],sort:['排序',{firstPaid:'首次付费倒序',lastPaid:'最近付费倒序'}]
   }
@@ -31,7 +32,7 @@ function person(m) {
     since:time(m.firstAt),last:time(m.lastPaid),next:time(m.nextTierAt)}
 }
 function people(data) {
-  return {...data,when:time(data.asOf),sourceStats:Object.entries(data.sources||{}).map(([k,v])=>(sourceNames[k]||'历史不明')+' '+v).join(' · ')}
+  return {...data,supportsPermanent:permanent,when:time(data.asOf),sourceStats:permanent && Object.entries(data.sources||{}).map(([k,v])=>(sourceNames[k]||'历史不明')+' '+v).join(' · ')}
 }
 function personDetail(m) {
   if(m.missing)return m

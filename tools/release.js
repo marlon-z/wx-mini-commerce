@@ -53,7 +53,7 @@ function inventory(directory=root) {
 function compare(before,after){
   const changed=[...new Set([...Object.keys(before.files),...Object.keys(after.files)])]
     .filter(file=>before.files[file]!==after.files[file]).sort()
-  const client=changed.some(file=>/^ui\/(?:shared|standalone)\/.*\.(?:js|json|wxml|wxss|wxs|png|jpg|svg)$/.test(file) || /^(?:client|admin)\/.*\.(js|json)$/.test(file))
+  const client=changed.some(file=>/^ui\/(?:shared|standalone|theme)\/.*\.(?:js|json|wxml|wxss|wxs|png|jpg|svg)$/.test(file) || /^(?:client|admin)\/.*\.(js|json)$/.test(file))
   const server=changed.filter(file=>/^(?:modules|adapters|core)\/.*\.(js|json)$/.test(file) ||
     file==='index.js' || file==='client/identifiers.js')
   const incompatible=Object.keys(before.contracts).filter(id=>before.contracts[id]!==after.contracts[id])

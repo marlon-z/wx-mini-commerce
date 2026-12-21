@@ -79,6 +79,7 @@ function managementActions({trade,members,catalog}) {
 
 module.exports = {
   updateActions:require('./commerce-update').updateActions,
+  ...require('./admin-workspace'),
   managementActions,
   createMemberAdmin:require('./admin-members').createMemberAdmin,
   ruleAt:require('./admin-members').ruleAt,

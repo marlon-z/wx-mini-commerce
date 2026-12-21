@@ -1,8 +1,9 @@
+<import src="../../templates/membership.wxml" />
 <import src="../../templates/payment-confirm.wxml" />
 <block wx:if="{{timelinePreview}}"><include src="../../templates/timeline.wxml"/></block>
 <block wx:else>
   <page-nav title="会员中心" root="{{true}}"/>
-  <view class="content">
+  <view class="content commerce-member">
     <view class="summary">
       <view class="line">
         <view class="tag">{{devMode ? '离线预览' : '当前权益'}}</view>
@@ -14,26 +15,14 @@
     </view>
     <block wx:if="{{!loading && !error && !permanent}}">
       <view class="section">{{active ? '续费或升级' : '选择会员卡'}}</view>
-      <view class="panel" wx:if="{{cards.length}}">
-        <button class="row card" wx:for="{{cards}}" wx:key="id" size="mini" bindtap="select"
-          aria-selected="{{selected === item.id}}" data-id="{{item.id}}">
-          <view class="radio {{selected === item.id ? 'checked' : ''}}"></view>
-          <view class="name">
-            {{item.title}}<text class="meta">{{item.duration}}</text>
-            <text wx:if="{{item.recommended}}" class="highlight">推荐</text>
-            <view wx:if="{{item.description}}" class="feature">{{item.description}}</view>
-          </view>
-          <text class="price">{{item.price}}</text>
-        </button>
-      </view>
+      <template wx:if="{{cards.length}}" is="planPicker" data="{{cards,selectedId:selected,description,disabled:busy}}" />
       <view class="panel empty" wx:else>{{devMode ? '连接服务后可查看在售商品' : '暂无在售商品'}}</view>
       <button wx:if="{{cards.length}}" size="mini" class="buy" disabled="{{busy || !!issue}}" bindtap="purchase">{{issue || (busy ? '正在处理' : '确认订单')}}</button>
     </block>
     <view class="section">账户与服务</view>
-    <view class="panel">
-      <button size="mini" class="row" bindtap="orders">我的订单<view class="arrow"></view></button>
-      <button size="mini" class="row" wx:if="{{!devMode}}" open-type="contact">联系客服<view class="arrow"></view></button>
-      <button size="mini" class="row" wx:if="{{canManage}}" bindtap="manage">管理工作台<view class="arrow"></view></button>
+    <view class="panel service-list">
+      <template is="commerceServices" data="{{disabled:busy,devMode,contact:!devMode}}" />
+      <template is="commerceAdminEntry" data="{{visible:canManage,disabled:busy}}" />
     </view>
   </view>
   <template is="paymentConfirm" data="{{dialog:paymentDialog}}"/>

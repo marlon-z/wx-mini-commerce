@@ -1,0 +1,37 @@
+<template name="planPicker">
+  <view class="card-options {{cards.length < 4 ? 'count-' + cards.length : ''}}">
+    <button size="mini" class="card-option {{selectedId === item.id ? 'is-chosen' : ''}} {{!item.enabled ? 'is-closed' : ''}}"
+      wx:for="{{cards}}" wx:key="id" bindtap="onSelectCard" data-id="{{item.id}}"
+      disabled="{{!item.enabled || disabled}}"
+      aria-label="{{item.title + '，' + item.duration + (item.enabled ? '，' + item.priceLabel + ' 元' + (item.accessibilityNote ? '，' + item.accessibilityNote : '') : '，暂未开放') + (selectedId === item.id ? '，已选' : '')}}">
+      <text wx:if="{{item.enabled && item.recommended}}" class="card-priority">推荐</text>
+      <text class="card-title">{{item.title}}</text>
+      <view class="card-cost {{item.priceLabel.length > 4 ? 'cost-small' : ''}}" wx:if="{{item.enabled}}"><text class="card-currency">¥</text>{{item.priceLabel}}</view>
+      <text class="card-unavailable" wx:else>暂未开放</text>
+      <text class="card-validity">{{item.duration}}</text>
+      <view wx:if="{{hasReferences}}" class="card-reference">
+        <text wx:if="{{item.enabled && item.originalPriceLabel}}" aria-label="{{'参考价 ' + item.originalPriceLabel + ' 元'}}">¥{{item.originalPriceLabel}}</text>
+      </view>
+      <view wx:if="{{selectedId === item.id}}" class="card-corner" aria-hidden="true">
+        <view class="card-tick"></view>
+      </view>
+    </button>
+  </view>
+  <text wx:if="{{description}}" class="card-reference-note">{{description}}</text>
+  <text wx:if="{{hasReferences}}" class="card-reference-note">划线价为参考价，按当前售价结算。</text>
+</template>
+
+<template name="commerceServices">
+  <button class="service" size="mini" bindtap="onOrders" disabled="{{disabled}}">
+    <image wx:if="{{ordersIcon}}" src="{{ordersIcon}}" aria-hidden="true" />我的订单<view class="arrow"></view>
+  </button>
+  <button class="service" wx:if="{{contact}}" size="mini" open-type="{{devMode ? '' : 'contact'}}" bindtap="onDevExternal" data-external="contact" binderror="onContactError">
+    <image wx:if="{{contactIcon}}" src="{{contactIcon}}" aria-hidden="true" />联系客服<view class="arrow"></view>
+  </button>
+</template>
+
+<template name="commerceAdminEntry">
+  <button class="service" size="mini" wx:if="{{visible}}" bindtap="openAdmin" disabled="{{disabled}}">
+    <image wx:if="{{icon}}" src="{{icon}}" aria-hidden="true" /><text class="service-admin">{{label || '管理工作台'}}</text><view class="arrow"></view>
+  </button>
+</template>

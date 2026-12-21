@@ -22,6 +22,12 @@ node tools/assemble.js ../commerce-preview
 7. 真实虚拟支付由项目负责人配置，仅服务端使用 `XPAY_APP_ID`、`XPAY_APP_SECRET`、`XPAY_APP_KEY`、`XPAY_OFFER_ID`、`XPAY_ENV=0`。正式购买另需 `XPAY_PURCHASES=on` 和 `XPAY_LIVE_PUBLIC=on`，苹果渠道另需 `XPAY_IOS_PURCHASES=on`。关闭销售开关后应保留处理在途通知和历史退款所需凭据。开发作用域不会接受正式支付。不要把任何密钥传到前端、日志或发行包。
 8. 在正式开售前核对原绑定与回退入口。每个应用仅绑定一处 `xpay_goods_deliver_notify`、一处 `xpay_refund_notify` 和一个对账定时器，单函数模式下都交给 `commerce`，触发器名称与 `triggerName` 一致，默认 `reconcile`。构建不会自动安装触发器、切换通知或开售。真实支付和退款须在接入项目上另行验收。
 
+## 云资源读取
+
+[云函数适配器](../../adapters/cloudbase/function.js)在创建服务时注入 `reader(target.envId)`。直接调用 `createCommerce` 的应用可传入同一[资源读取器](../../adapters/cloudbase/resources.js)作为 `resources`。在函数初始化时创建一次，避免反复创建缓存。只使用服务端临时身份和固定环境，不接收客户端传入的云 API、凭据或环境名。
+
+服务包包含 `tencentcloud-sdk-nodejs-tcb`。云函数角色按目标环境核对 `DescribeQuotaData`、`DescribeBillingInfo`、`DescribeBaasPackageList`、`DescribeEnvAccountCircle`、`DescribeCreditsUsage`、`DescribeCreditsUsageDetail` 读取权限。查询只在已授权的 `ops.health` 请求发生时启动。同一实例合并并发读取，成功缓存 15 分钟，失败后 2 分钟再尝试。旧值最多保留 1 小时，跨北京时间日期失效。界面显示查询时间，未授权或无数据时不得以零代替。详见[工作台接口和角色](../admin/README.md#统一工作台)。
+
 ## API 和扩展
 
 `createCommerce(options)` 在服务端初始化，返回 `order`、`member`、`admin`、`payment` 四个函数。前两者成功直接返回业务字段，失败返回 `{error}`。管理请求传 `{action,payload,requestId}`，响应为 `{ok,profile,data}` 或 `{ok:false,code,message}`，同一写操作重试沿用 requestId。客户端通过 `service` 选择前三者。支付事件只能由平台回调或定时触发，不能选择 `service:'payment'`。示例见 [用例](../../tests/runtime.test.js) 和 [调用方](../../examples/standard/index.js)。

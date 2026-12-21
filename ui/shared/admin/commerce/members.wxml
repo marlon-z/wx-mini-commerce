@@ -61,7 +61,7 @@
       <view class="adm-title">{{section==='rights'?'选择要调整的账号':'会员概览'}}</view>
       <view class="metrics">
         <view><text>有效会员</text><text>{{stats.active}}</text></view>
-        <view><text>永久会员</text><text>{{stats.permanent}}</text></view>
+        <view wx:if="{{stats.supportsPermanent}}"><text>永久会员</text><text>{{stats.permanent}}</text></view>
         <view><text>7 天内到期</text><text>{{stats.expiring}}</text></view>
       </view>
       <view class="adm-meta" wx:if="{{stats.sourceStats}}">永久来源 · {{stats.sourceStats}}</view>

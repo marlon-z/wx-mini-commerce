@@ -1,3 +1,4 @@
+@import "../../templates/commerce-component-theme.wxss";
 :host { display: block; flex: none; }
 .page-bar {
   position: fixed;
@@ -5,12 +6,12 @@
   top: 0;
   left: 0;
   right: 0;
-  background: #f4f6fa;
-  color: #151e32;
+  background: var(--cm-page);
+  color: var(--cm-text);
 }
 .bar-title {
   height: 44px;
-  font-size: 16px;
+  font-size: var(--cm-font-nav);
   line-height: 44px;
   font-weight: 600;
   text-align: center;
@@ -32,8 +33,8 @@
   padding: 0;
   border-radius: 0;
   background: transparent;
-  color: #254ddc;
-  font-size: 15px;
+  color: var(--cm-nav-action);
+  font-size: var(--cm-font-body-fixed);
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -47,11 +48,11 @@
   gap: 4px;
   width: 70px;
   height: 32px;
-  border: 1rpx solid #d5def5;
-  border-radius: 18px;
-  background: #fff;
+  border: 1rpx solid var(--cm-nav-stroke);
+  border-radius: var(--cm-radius-dialog);
+  background: var(--cm-surface);
 }
-.back-pressed .back-face { background: #e2eaff; }
+.back-pressed .back-face { background: var(--cm-pressed); }
 .chevron {
   width: 8px;
   height: 8px;

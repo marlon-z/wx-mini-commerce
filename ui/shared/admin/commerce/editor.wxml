@@ -18,7 +18,7 @@
     <view wx:if="{{form.fixedResult}}" class="adm-row"><text>核对结果</text><text class="strong">{{form.fixedResult}}</text></view>
     <radio-group wx:else class="review-options" data-field="outcome" bindchange="edit">
       <label wx:for="{{form.options}}" wx:key="key" class="{{item.disabled?'locked':form.outcome===item.key?'chosen':''}}">
-        <radio color="#214bc1" disabled="{{busy||item.disabled}}" value="{{item.key}}" checked="{{form.outcome===item.key}}"/>{{item.label}}
+        <radio color="{{cmTheme.primary}}" disabled="{{busy||item.disabled}}" value="{{item.key}}" checked="{{form.outcome===item.key}}"/>{{item.label}}
       </label>
     </radio-group>
     <block wx:if="{{form.outcome==='refunded'}}">
@@ -30,7 +30,7 @@
     </block>
     <view class="adm-row">
       <text class="grow">已按平台凭证核实</text>
-      <switch color="#214bc1" checked="{{form.verified}}" disabled="{{busy}}" data-field="verified" bindchange="edit"/>
+      <switch color="{{cmTheme.primary}}" checked="{{form.verified}}" disabled="{{busy}}" data-field="verified" bindchange="edit"/>
     </view>
   </block>
   <block wx:if="{{form.mode==='days'}}">
@@ -55,20 +55,20 @@
       <view class="adm-row"><text class="strong">{{form.title}} · {{form.days?form.days+' 天':'永久'}}</text><text class="strong">¥{{form.priceYuan}}</text></view>
       <view class="adm-meta">只影响本小程序的新购买，微信后台道具不变。</view>
     </view>
-    <view class="adm-row"><text class="strong">允许销售</text><switch color="#214bc1" checked="{{form.enabled}}" data-field="enabled" bindchange="edit"/></view>
+    <view class="adm-row"><text class="strong">允许销售</text><switch color="{{cmTheme.primary}}" checked="{{form.enabled}}" data-field="enabled" bindchange="edit"/></view>
     <view class="adm-meta" wx:if="{{form.lockTerms}}">新旧版本共用销售开关。并行期间保留原价、道具、渠道和销售时间。</view>
     <block wx:else>
       <view class="adm-divider"></view>
       <view class="adm-meta">销售渠道</view>
-      <view class="adm-row">微信支付<switch color="#214bc1" checked="{{form.wxEnabled}}" data-field="wxEnabled" bindchange="edit"/></view>
-      <view class="adm-row">苹果内购<switch color="#214bc1" checked="{{form.iosEnabled}}" data-field="iosEnabled" bindchange="edit"/></view>
+      <view class="adm-row">微信支付<switch color="{{cmTheme.primary}}" checked="{{form.wxEnabled}}" data-field="wxEnabled" bindchange="edit"/></view>
+      <view class="adm-row">苹果内购<switch color="{{cmTheme.primary}}" checked="{{form.iosEnabled}}" data-field="iosEnabled" bindchange="edit"/></view>
       <view class="adm-divider"></view>
       <view class="adm-meta">销售时间 · 北京时间</view>
       <view class="adm-row">开始销售<picker mode="date" value="{{form.start||today}}" data-field="start" bindchange="edit"><view class="adm-chip">{{form.start||'不限'}}</view></picker><button class="adm-link" bindtap="clearDate" data-field="start">清空</button></view>
       <view class="adm-row">结束销售<picker mode="date" value="{{form.end||today}}" data-field="end" bindchange="edit"><view class="adm-chip">{{form.end||'不限'}}</view></picker><button class="adm-link" bindtap="clearDate" data-field="end">清空</button></view>
       <view class="adm-row">调整生效<picker mode="date" value="{{form.effective||today}}" start="{{today}}" data-field="effective" bindchange="edit"><view class="adm-chip">{{form.effective||'立即'}}</view></picker><button class="adm-link" bindtap="clearDate" data-field="effective">清空</button></view>
     </block>
-    <view class="adm-row">推荐展示<switch color="#214bc1" checked="{{form.recommended}}" data-field="recommended" bindchange="edit"/></view>
+    <view class="adm-row">推荐展示<switch color="{{cmTheme.primary}}" checked="{{form.recommended}}" data-field="recommended" bindchange="edit"/></view>
     <view class="adm-divider"></view>
     <button class="adm-reset adm-row full" bindtap="toggleAdvanced" aria-expanded="{{form.advanced}}">
       <text class="strong">高级设置</text><text class="adm-link">{{form.advanced?'收起':'展开'}}</text>
@@ -102,7 +102,7 @@
   </block>
   <include src="./editor-extra.wxml"/>
   <block wx:if="{{form.mode==='bill'||form.mode==='publish'&&form.enabled}}">
-    <view class="adm-row"><text class="grow">{{form.mode==='bill'?'已确认列映射、金额单位、期间和人民币币种':'已核实平台道具、金额、时长与渠道'}}</text><switch color="#214bc1" checked="{{form.verified}}" data-field="verified" bindchange="edit"/></view>
+    <view class="adm-row"><text class="grow">{{form.mode==='bill'?'已确认列映射、金额单位、期间和人民币币种':'已核实平台道具、金额、时长与渠道'}}</text><switch color="{{cmTheme.primary}}" checked="{{form.verified}}" data-field="verified" bindchange="edit"/></view>
   </block>
   <block wx:if="{{form.mode!=='product'}}">
     <label>备注（选填）</label>

@@ -1,11 +1,12 @@
+@import "./templates/commerce-theme.wxss";
 page {
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  background-color: #f4f6fa;
-  color: #151e32;
-  font-size: 28rpx;
+  background-color: var(--cm-page);
+  color: var(--cm-text);
+  font-size: var(--cm-font-regular);
   line-height: 1.5;
 }
 
-.timeline-page { padding:calc(110rpx + env(safe-area-inset-top)) 42rpx; }
-.timeline-title { font-size:48rpx; font-weight:700; margin-bottom:20rpx; }
-.timeline-guide { color:#52617a; }
+.timeline-page { padding:calc(110rpx + env(safe-area-inset-top)) var(--cm-space-loose); }
+.timeline-title { font-size:var(--cm-font-hero); font-weight:700; margin-bottom:var(--cm-space-lg); }
+.timeline-guide { color:var(--cm-subtle); }

@@ -1,0 +1,43 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { assemble } = require('../tools/assemble')
+const { collect } = require('../tools/client-files')
+const { audit } = require('../tools/verify-console')
+const { instruction } = require('../ui/shared/admin/studio/install-text')
+test('new and existing applications use the same dashboard, services and membership templates', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(),'console-'))
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+  const folder = path.join(root, 'demo')
+  assemble(folder)
+  const app = path.join(folder,'miniprogram')
+  const report = audit(app)
+  assert.ok(report.checked > 50)
+  assert.deepEqual(report.failures, [])
+  assert.equal(report.cloud, '未联调')
+  const shared = collect()
+  for(const file of ['admin/index.wxml','admin/studio/search.js','admin/studio/resources.js','templates/membership.wxml']){
+    assert.ok(shared.has(file))
+    const local = path.join(app,file)
+    const source = fs.readFileSync(local)
+    fs.appendFileSync(local, '\n/* local override */')
+    assert.ok(audit(app).failures.some(f=>f.includes(file)))
+    fs.writeFileSync(local,source)
+  }
+  const appFile = path.join(app,'app.json')
+  const config = JSON.parse(fs.readFileSync(appFile))
+  config.subpackages[0].pages = config.subpackages[0].pages.filter(p=>p!=='studio/resources')
+  fs.writeFileSync(appFile,JSON.stringify(config))
+  assert.ok(audit(app).failures.some(f=>f.includes('studio/resources')))
+})
+test('onboarding prompt is identical in the two guides and on the phone',()=>{
+  for(const doc of ['README.md','SKILL.md']){
+    const text = fs.readFileSync(path.join(__dirname,'..',doc),'utf8')
+    assert.ok(text.includes(instruction), doc)
+  }
+  assert.match(instruction,/云资源/)
+  assert.match(instruction,/verify-console/)
+})

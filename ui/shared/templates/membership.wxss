@@ -1,0 +1,94 @@
+@import "./commerce-theme.wxss";
+.commerce-member { color:var(--cm-text); font-size:var(--cm-font-regular); }
+.card-options.count-1 { grid-template-columns: minmax(0, 1fr); }
+.card-options.count-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card-options.count-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--cm-space-label);
+}
+
+button.card-option[size="mini"] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-width: 0;
+  min-height: 170rpx;
+  margin: 0;
+  padding: var(--cm-space-md) var(--cm-space-tiny);
+  gap: var(--cm-space-compact);
+  background: var(--cm-surface);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius-card);
+  color: var(--cm-text);
+  font-size:var(--cm-font-regular);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+button.card-option[size="mini"]::after { border: 0; }
+
+button.card-option[size="mini"].button-hover { background: var(--cm-total-soft); }
+
+button.card-option[size="mini"].is-chosen {
+  color: var(--cm-primary);
+  background: var(--cm-primary-soft);
+  border-color: var(--cm-primary);
+  box-shadow: 0 0 0 1rpx var(--cm-primary) inset;
+}
+
+button.card-option[size="mini"].is-closed {
+  color: var(--cm-muted);
+  background: var(--cm-surface-soft);
+}
+
+.card-cost {
+  display: flex;
+  align-items: baseline;
+  font-size:var(--cm-font-amount);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-currency { margin-right: 3rpx; font-size:var(--cm-font-meta); }
+.card-priority { border-radius:var(--cm-radius-tag); background:var(--cm-primary-soft); padding:3rpx var(--cm-space-sm); color:var(--cm-primary); font-size:var(--cm-font-badge); }
+.card-title { max-width:100%; word-break:break-all; padding:0 var(--cm-space-xs); box-sizing:border-box; }
+.card-cost.cost-small { font-size:var(--cm-font-sub); }
+.cost-small .card-currency { font-size:var(--cm-font-micro); }
+.card-validity, .card-reference, .card-reference-note {
+  color: var(--cm-muted);
+  font-size:var(--cm-font-small);
+  font-weight: 400;
+}
+.is-chosen .card-validity { color: var(--cm-primary); }
+.card-unavailable { font-size:var(--cm-font-small); line-height: 50rpx; }
+.card-reference { min-height: 1.4em; font-size:var(--cm-font-badge); text-decoration: line-through; overflow-wrap: anywhere; }
+.card-reference-note { display: block; margin-top: var(--cm-space-sm); }
+
+.card-corner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 32rpx;
+  height: 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0 0 0 var(--cm-radius-button);
+  background: var(--cm-primary);
+  color: var(--cm-on-primary);
+}
+
+.card-tick { width:13rpx; height:6rpx; margin-top:-5rpx; border:solid currentColor; border-width:0 0 3rpx 3rpx; transform:rotate(-45deg); }
+@media (max-width: 366px) {
+  .card-options { gap: var(--cm-space-compact-fixed); }
+  button.card-option[size="mini"] { min-height: 88px; font-size:var(--cm-font-small-fixed); }
+  .card-cost { font-size:var(--cm-font-amount-fixed); }
+  .card-validity, .card-unavailable, .card-reference { font-size:var(--cm-font-caption-fixed); }
+}

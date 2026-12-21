@@ -13,6 +13,7 @@ function assemble(destination,{appid='',version='1.0.0'}={}){
   const record=inventory()
   if(typeof appid!=='string'||(appid&&!/^(touristappid|wx[a-f0-9]{16})$/.test(appid))||
      typeof version!=='string'||!/^\d+\.\d+\.\d+$/.test(version))throw Error('INVALID_CONFIG')
+  const sdk={'wx-server-sdk':'4.0.2','tencentcloud-sdk-nodejs-tcb':'4.1.366'}
   const dependencies=new Set()
   function visit(file){
     const rel=path.relative(kit,file).split(path.sep).join('/')
@@ -23,7 +24,7 @@ function assemble(destination,{appid='',version='1.0.0'}={}){
     const code=fs.readFileSync(file,'utf8')
     if(/\brequire\s*\((?!\s*['"])/.test(code))throw Error('DYNAMIC_SERVER_DEPENDENCY')
     for(const [,ref] of code.matchAll(/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g)){
-      if(['node:crypto','node:async_hooks'].includes(ref))continue
+      if(['node:crypto','node:async_hooks'].includes(ref)||Object.hasOwn(sdk,ref))continue
       if(!ref.startsWith('.'))throw Error('UNDECLARED_SERVER_DEPENDENCY')
       visit(path.resolve(path.dirname(file),ref+'.js'))
     }
@@ -39,7 +40,7 @@ function assemble(destination,{appid='',version='1.0.0'}={}){
     fs.mkdirSync(path.dirname(path.join(directory,relative)),{recursive:true,mode:0o700})
     write(relative,fs.readFileSync(file))
   }
-  json('package.json',{name:'commerce',version:record.version,private:true,main:'index.js',dependencies:{'wx-server-sdk':'4.0.2'}})
+  json('package.json',{name:'commerce',version:record.version,private:true,main:'index.js',dependencies:sdk})
   json('application.json',{appid:appid==='touristappid'?'':appid,envId:'',scope:'dev',cards:[],version,
     triggerName:'reconcile',commerce:{version:record.version,sha256:record.sha256}})
   json('collections.json',{dev:collectionsFor('dev'),live:collectionsFor('live')})

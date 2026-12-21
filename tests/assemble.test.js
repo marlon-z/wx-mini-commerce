@@ -9,6 +9,15 @@ test('application UI integrates with separate SDKs without leaking host configur
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'kit-ui-'))
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
   const sdk=collect({standalone:false})
+  const pure=collect({standalone:true})
+  for(const route of ['admin/index','admin/studio/search','admin/studio/resources']){
+    for(const suffix of ['js','json','wxss','wxml']){
+      const file=route+'.'+suffix
+      assert.ok(sdk.has(file),file)
+      assert.equal(sdk.get(file),pure.get(file),file)
+    }
+  }
+  assert.ok(!sdk.has('admin/application.js'))
   assert.ok(sdk.has('admin/studio/version.js'))
   assert.ok(sdk.has('pages/orders/index.wxml'))
   assert.ok(!sdk.has('app.js'))
@@ -21,7 +30,7 @@ test('application UI integrates with separate SDKs without leaking host configur
   assert.throws(()=>materialize(shared,sdk))
   assert.equal(fs.existsSync(path.join(root,'studio')),false)
   const folder=path.join(root,'assembled')
-  materialize(folder,collect({standalone:true}))
+  materialize(folder,pure)
   fs.writeFileSync(path.join(folder,'utils/commerce-sdk/build-info.js'),'module.exports={}')
   assert.ok(validate(folder).length>1)
   fs.unlinkSync(path.join(folder,'admin/studio/version.wxss'))

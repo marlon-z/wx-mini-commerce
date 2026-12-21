@@ -2,9 +2,10 @@
 // Optional single-function host. No public HTTP entry, no process-global user
 // identity. Real payment requires the application to opt in explicitly.
 const { invocation }=require('./context')
+const {reader}=require('./resources')
 const { createCommerce }=require('../../modules/runtime/index')
 
-function createHandler({target,cloud,env=process.env,extensions=[],benefits,channel}){
+function createHandler({target,cloud,env=process.env,extensions=[],benefits,channel,workspaceExtension}){
   if(!target || !target.envId || !target.appid || target.appid==='touristappid' ||
       !['dev','live'].includes(target.scope))return async()=>({error:'NOT_CONFIGURED'})
   if(!cloud)throw Error('MISSING_SDK')
@@ -19,8 +20,8 @@ function createHandler({target,cloud,env=process.env,extensions=[],benefits,chan
   const service=createCommerce({
     appid:target.appid,envId:target.envId,scope:target.scope,ownerId:env.ADMIN_OWNER_DIGEST||'',
     cards:target.cards,names:target.names,version:target.version,commerce:target.commerce,
-    db:cloud.database({throwOnNotFound:false}),extensions,benefits,channel,
-    configuration:config,triggerName:target.triggerName||'reconcile',
+    db:cloud.database({throwOnNotFound:false}),extensions,benefits,channel,workspaceExtension,
+    resources:reader(target.envId),configuration:config,triggerName:target.triggerName||'reconcile',
     canSell:()=>live && env.XPAY_PURCHASES==='on' && env.XPAY_LIVE_PUBLIC==='on',
     iosEnabled:()=>live && env.XPAY_IOS_PURCHASES==='on',
     writable:()=>env.ADMIN_WRITES==='on',adminEnabled:()=>env.ADMIN_DISABLED!=='on'

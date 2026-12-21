@@ -3,7 +3,7 @@
   "subpackages": [
     {
       "root": "admin",
-      "pages": ["index", "commerce/index", "studio/more", "studio/team", "studio/audit", "studio/version"]
+      "pages": ["index", "commerce/index", "studio/search", "studio/resources", "studio/more", "studio/team", "studio/audit", "studio/version"]
     }
   ],
   "window": {

@@ -8,6 +8,7 @@ const root=path.resolve(__dirname,'..')
 const buildInfo='utils/commerce-sdk/build-info.js'
 const allowed=/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.(?:js|json|wxss|wxml|wxs|png|jpg|svg)$/
 function collect({standalone=false}={}){
+  require('../ui/theme').check()
   const files=new Map(),seen=new Set()
   function add(name,file){
     assert.ok(allowed.test(name) && !seen.has(name.toLowerCase()) && name!==buildInfo,'Conflicting UI path '+name)

@@ -1,3 +1,4 @@
+const cmTheme = require('../theme')
 const api = require('../api')
 const { isTimelineScene } = require('../../utils/timeline')
 const { storageScope } = require('../../utils/cloud-target')
@@ -10,7 +11,7 @@ const midnight = d => d ? Date.parse(d+'T00:00:00+08:00') : 0
 const amount = n => Number.isSafeInteger(n) ? (n / 100).toFixed(2) : '待核实'
 const toast = title => wx.showToast({title,icon:'none'})
 const confirm = (title,content,confirmText='确认',risk=false) => new Promise(resolve=>wx.showModal({
-  title,content,confirmText,confirmColor:risk?'#b12b36':'#214bc1',
+  title,content,confirmText,confirmColor:risk?cmTheme.danger:cmTheme.primary,
   success:r=>resolve(!!r.confirm), fail:()=>resolve(false)
 }))
 const preference = key => 'admin_'+key+'_'+storageScope()
@@ -34,7 +35,7 @@ const revoked = message => Object.assign(Error(message),{code:'STALE_SESSION'})
 // Keep secondary routes and drafts in memory only. A hidden page can never
 // display a response initiated before the next onShow identity check.
 function screen(def) {
-  const initial = { title:def.title, locked:true, gateError:'', busy:false, editing:false, loading:false,
+  const initial = { cmTheme, title:def.title, locked:true, gateError:'', busy:false, editing:false, loading:false,
     role:'',roleText:'',dev:api.dev,error:'', ...def.data }
   return {
     ...def,

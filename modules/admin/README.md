@@ -34,6 +34,24 @@ const handle = createAdminGateway({
 * `finance.report`、工作台、分组与导出按有效日期入账。无日期且未处理的收退款仍在待处理列表。处理后返回 `manual:true`、`bookingAt` 和原 `at:0`。历史未决单的已收款和实退分开入账，未收款不计。手动记账时间不能作为微信账单的匹配时间。后到平台凭据替换原统计，不叠加。期间查询先用时间范围限定的处理记录补齐旧订单候选，再按原交易及凭据核实。沿用原 ledger 与分页汇总，无新集合或定时任务。
 * `finance.lifetime` 向负责人、财务和只读角色提供累计收款、退款、盈利和缺少实际成功时间的收款及退款（人民币分）。不接受期间限制，不返回用户或票据。数据不完整或凭据冲突时金额为 null。若 truncated 为真，负责人或财务可用当前 token 逐次调用 `finance.lifetimeRollup` 并重新读取。汇总沿用分批游标、短期缓存和增量复查机制。无需常驻计时器。
 
+## 统一工作台
+
+[公共工作台模块](admin-workspace.js)提供三项只读操作。默认单函数由 [createCommerce](../runtime/index.js) 组装，分服务项目将 `workspaceSource({trade,members})` 的方法注册在进程内的 `commerce` 服务，注册 `workspaceActions({core:trade.core,access,hasMembers,permanent,extension})` 及 `'ops.health':resourceAction()`。每个动作只注册一次。没有会员计费时将 `hasMembers` 设为 false，无永久卡时将 `permanent` 设为 false。
+
+| 操作 | 权限和输出 |
+| --- | --- |
+| `studio.overview` | 北京时间区间左闭右开，默认今天，最长 93 天。负责人可看收支和会员，财务只看收支，运营只看会员，只读可看两类概览但不能进入明细。客服只用查找和授权入口。金额取原对账模块，累计额沿用 `finance.lifetime`。失败模块列在 `failed`，不补零。已投影的完整结果最多缓存 48 组，按应用、分区、操作者、角色、日期分开，普通查询 60 秒、手动刷新 10 秒，负责人完成核对后可绕过概览缓存 |
+| `studio.search` | 负责人和客服可查订单及用户，财务可查交易。按权限精确匹配原始编号，保留大小写，多个结果由用户选择。允许模糊查单的角色通过原有 `orders.list` 按期间检索，自动识别时传 `skipOrders:true` 避免再次查单 |
+| `ops.health` | 负责人、运营、只读可看当前云环境的汇总用量。数据与经营报表独立读取。缺少数据返回 `resources:null`，取不到的指标留空，禁止模拟补值。云环境由服务端锁定 |
+
+### 接入业务面板
+
+`createCommerce` 和云函数 `createHandler` 接受可信代码注册的 `workspaceExtension`，分服务模式传给 `workspaceActions` 的 `extension`。只在应用仓库实现业务逻辑。返回数据须按当前角色筛选并脱敏，不能覆盖公共统计字段。客户端通过 `admin/application.js` 的 `overviewPanel` 和 `searchScopes` 消费，页面路由在本地显式注册。
+
+- `fields` 是可返回的顶层字段列表。提供 `overview(ctx)` 后，负责人、运营和只读角色可加载额外概览。扩展只输出本角色有权读取的汇总值，数据不完整时返回 `partial:true`。
+- `scopes` 将搜索类型映射至含 owner 的角色列表。提供 `lookup(ctx,{q,kind})` 返回一条 `{section,id,title,subtitle}` 或 null。仅当角色能查所有扩展类型才允许合并为 `auto`。未注册的查询不触发应用读库。
+- [权限和报表验证](../../tests/workspace.test.js)及[云资源验证](../../tests/cloud-resources.test.js)均可离线执行。
+
 ## 升级判断
 
 宿主的构建工具和管理服务使用同一套纯函数。版本取自已验证的锁文件和[发行声明](../../release.json)，不能信任客户端提交的目标版本、服务列表或判断结果。宿主负责校验数据来源及权限、检查文件差异、记录任务、执行部署和回退。本模块不写库，也不下载或执行远端代码。

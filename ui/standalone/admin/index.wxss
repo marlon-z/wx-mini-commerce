@@ -1,6 +1,0 @@
-@import "./studio/shared.wxss";
-.balance { margin:0 0 32rpx; padding:30rpx; background:linear-gradient(110deg,#102b72,#214bc1); color:white; border-radius:24rpx; }
-.total { margin:2rpx 0 22rpx; font-weight:700; font-size:52rpx; line-height:1.36; word-break:break-all; }
-.columns { display:grid; grid-template-columns:1fr 1fr; gap:18rpx; border-top:1rpx solid rgba(255,255,255,.22); padding-top:20rpx; font-size:30rpx; font-weight:600; word-break:break-all; }
-.caption { font-size:24rpx; color:#e2eaff; font-weight:400; margin-bottom:6rpx; }
-.status { margin-top:20rpx; }

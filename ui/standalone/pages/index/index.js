@@ -40,7 +40,7 @@ Page(timelinePage({
       if(!this.visible||seq!==this.sequence)return
       const {active,permanent,expiresAt,canManage}=status
       const cards=status.cards.filter(c=>c.enabled&&c.productId&&Number.isSafeInteger(c.price)&&c.price>0)
-        .map(c=>({id:c.id,title:c.title,duration:c.duration,price:'¥'+(c.price/100).toFixed(2),
+        .map(c=>({id:c.id,title:c.title,duration:c.duration,enabled:true,priceLabel:(c.price/100).toFixed(2),
           description:c.description||'',recommended:c.recommended===true}))
       const preferred=cards.find(c=>c.recommended)||cards[0]
       const selected=cards.some(c=>c.id===this.data.selected)?this.data.selected:preferred?.id||''
@@ -48,14 +48,19 @@ Page(timelinePage({
       const hint=permanent?'长期有效':expiresAt?time(expiresAt)+(active?' 到期':' 已到期'):'暂无有效会员'
       const issue=!status.capabilities?.orderCenterV2?'暂未开放购买':payment.checkoutIssue(status.paymentEnv,status.iosPurchases)
       this.catalog=status
-      this.setData({loading:false,active,permanent,canManage:canManage===true,title,hint,cards,selected,issue})
+      this.setData({loading:false,active,permanent,canManage:canManage===true,title,hint,cards,selected,description:cards.find(c=>c.id===selected)?.description||'',issue})
     }catch(_){
       if(this.visible&&seq===this.sequence)this.setData({loading:false,error:'暂时无法读取会员信息',cards:[],selected:'',title:'会员中心',hint:'',active:false,permanent:false})
     }
   },
+  onSelectCard(e){this.select(e)},
+  onOrders(){this.orders()},
+  openAdmin(){this.manage()},
+  onDevExternal(){},
+  onContactError(){toast('暂时无法打开客服')},
   select(e){
     const id=e.currentTarget.dataset.id
-    if(!this.data.busy&&this.data.cards.some(c=>c.id===id))this.setData({selected:id})
+    if(!this.data.busy&&this.data.cards.some(c=>c.id===id))this.setData({selected:id,description:this.data.cards.find(c=>c.id===id).description})
   },
   async purchase(){
     const {busy,issue,loading,selected,permanent,devMode}=this.data

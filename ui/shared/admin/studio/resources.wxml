@@ -1,0 +1,46 @@
+<import src="./state.wxml"/>
+<page-nav title="{{title}}" bind:back="onPageBack"/>
+<template is="gate" data="{{locked,gateError}}"/>
+<view wx:if="{{role}}" class="adm-page {{locked ? 'st-hidden' : ''}}">
+  <template is="state" data="{{loading,error}}"/>
+  <view class="quota" wx:if="{{resources}}">
+    <view class="adm-card">
+      <view class="adm-row">
+        <text class="adm-title">套餐资源点</text>
+        <text class="quota-scope">全环境合计</text>
+      </view>
+      <view class="adm-meta quota-cycle">{{resources.period}}</view>
+      <view class="quota-main">
+        <view class="quota-ring {{resources.tone}}" style="background-image:conic-gradient(currentColor {{resources.angle}}deg, var(--cm-meter-track) 0deg)">
+          <view class="quota-inner">
+            <text class="quota-pct">{{resources.percent}}</text>
+            <text class="adm-meta">已用</text>
+          </view>
+        </view>
+        <view class="quota-meters">
+          <view class="adm-row"><text>已用</text><text class="quota-value">{{resources.used}}</text></view>
+          <view class="adm-row"><text>剩余</text><text class="quota-value">{{resources.left}}</text></view>
+          <view class="adm-row"><text>总额度</text><text class="quota-value">{{resources.limit}}</text></view>
+        </view>
+      </view>
+      <view class="adm-meta quota-note">同一云环境的所有版本共用额度。{{resources.notice}}</view>
+    </view>
+    <view class="adm-card" wx:if="{{resources.showCosts}}">
+      <view class="adm-title">资源点消耗分布</view>
+      <view wx:for="{{resources.bars}}" wx:key="name" class="quota-bar">
+        <view class="adm-row"><text class="adm-sub">{{item.name}}</text><text class="quota-value">{{item.text}}</text></view>
+        <view class="quota-rail"><view class="quota-used" style="width:{{item.width}}%"></view></view>
+      </view>
+    </view>
+    <view class="adm-card" wx:if="{{resources.ready}}">
+      <view class="adm-title">资源用量</view>
+      <view class="adm-meta quota-cycle">容量按腾讯云返回的 MB 显示。0 MB 也可能是统计精度或延迟所致。</view>
+      <view class="adm-row quota-row" wx:for="{{resources.counters}}" wx:key="name">
+        <view><view>{{item.name}}</view><view class="adm-meta">{{item.unit}}</view></view>
+        <text class="quota-value">{{item.value}}</text>
+      </view>
+    </view>
+    <view wx:if="{{resources.readAt}}" class="adm-meta quota-foot">{{resources.stale?'上次同步':'查询于'}} {{resources.readAt}}</view>
+  </view>
+  <button wx:if="{{!error}}" size="mini" class="adm-btn secondary st-more" bindtap="retry" disabled="{{loading}}">{{loading ? '正在读取' : '刷新'}}</button>
+</view>

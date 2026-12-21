@@ -3,6 +3,6 @@
   "payment": "payment.v1",
   "membership": "member.v1",
   "admin": "admin.v1",
-  "client": "client.v1",
+  "client": "client.v2",
   "ledger": "ledger.v2"
 }

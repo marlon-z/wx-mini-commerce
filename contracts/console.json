@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "pages": [
+    "admin/index", "admin/commerce/index", "admin/studio/search",
+    "admin/studio/resources", "admin/studio/more", "admin/studio/team",
+    "admin/studio/audit", "admin/studio/version", "pages/orders/index"
+  ],
+  "requiredActions": [
+    "studio.overview", "studio.search", "ops.health", "orders.list",
+    "finance.report", "finance.lifetime", "members.detail", "products.list",
+    "staff.list", "audit.list", "studio.version"
+  ],
+  "requiredTemplates": ["planPicker", "commerceServices", "commerceAdminEntry", "paymentConfirm"]
+}

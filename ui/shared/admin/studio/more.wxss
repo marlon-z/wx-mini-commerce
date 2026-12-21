@@ -1,2 +1,2 @@
 @import "./shared.wxss";
-.report-dot { display:inline-block; vertical-align:middle; margin-left:12rpx; width:14rpx; height:14rpx; border-radius:50%; background:#d93642; }
+.report-dot { display:inline-block; vertical-align:middle; margin-left:var(--cm-space-sm); width:14rpx; height:14rpx; border-radius:50%; background:var(--cm-badge); }

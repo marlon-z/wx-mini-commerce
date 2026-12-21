@@ -71,7 +71,7 @@ function createCommerce({
   db,appid,envId,scope,ownerId='',names=collectionsFor(scope),version='1.0.0',
   cards=[],benefits=membership,extensions=[],channel=createXpayClient(),configuration=()=>null,
   canSell=()=>false,iosEnabled=()=>false,writable=()=>false,adminEnabled=()=>true,
-  triggerName='reconcile',commerce, services=['commerce']
+  triggerName='reconcile',commerce, services=['commerce'],resources,workspaceExtension
 }) {
   const dev=scope==='dev'
   if (!db || typeof appid!=='string' || !appid.trim() || typeof envId!=='string' || !envId.trim() ||
@@ -123,13 +123,17 @@ function createCommerce({
   const productAdmin=admin.createProductAdmin({core:trade.core,ruleAt:admin.ruleAt})
   const access=admin.createAccess({services})
   const modules={
-    commerce:{actions:admin.managementActions({trade,members,catalog:productAdmin})},
-    staff:{actions:{...access.actions,...admin.updateActions(access,services)}}
+    commerce:{actions:admin.managementActions({trade,members,catalog:productAdmin}),
+      ...admin.workspaceSource({trade,members})},
+    staff:{actions:{...access.actions,...admin.updateActions(access,services),
+      ...admin.workspaceActions({core:trade.core,access,hasMembers:!!members,
+        permanent:products.some(c=>c.days===0),extension:workspaceExtension}),
+      'ops.health':admin.resourceAction()}}
   }
   const menus=register(extensions,modules)
   const gateway=admin.createAdminGateway({store,target,version,modules,writable,
     member:{catalog,view:center.view,entitlement:benefits.entitlement,recalculate:benefits.recalculate},
-    runtime:{allowed,staff,run:(_store,_strict,handler)=>handler()},extend:()=>({commerce})})
+    runtime:{allowed,staff,run:(_store,_strict,handler)=>handler()},extend:({action})=>({commerce,resources:action==='ops.health'?resources:null})})
   async function manage(event,wx) {
     const r=await gateway(event,wx)
     if (r.ok&&menus.length)r.profile.menus=menus.filter(m=>r.profile.permissions.includes(m.action)).map(m=>({...m}))

@@ -1,46 +1,56 @@
+@import "../templates/commerce-theme.wxss";
+page {
+  background: var(--cm-page);
+  color: var(--cm-text);
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: var(--cm-font-regular);
+  line-height: 1.5;
+}
+/* Neutralize host-wide box sizing only inside this page stylesheet. */
+view, text { box-sizing: content-box; }
 .adm-page {
   box-sizing: border-box;
   width: 100%;
   max-width: 760px;
   margin: 0 auto;
-  padding: 24rpx 28rpx calc(144rpx + env(safe-area-inset-bottom));
-  color: #151e32;
+  padding: var(--cm-space-xl) var(--cm-space-card) calc(144rpx + env(safe-area-inset-bottom));
+  color: var(--cm-text);
   font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  font-size: 29rpx;
+  font-size: var(--cm-font-body);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .adm-card {
   box-sizing: border-box;
-  border: 1rpx solid #e3e8f2;
-  border-radius: 24rpx;
-  margin-bottom: 24rpx;
-  padding: 28rpx;
-  background: #fff;
+  border: 1rpx solid var(--cm-border);
+  border-radius: var(--cm-radius-card);
+  margin-bottom: var(--cm-space-xl);
+  padding: var(--cm-space-card);
+  background: var(--cm-surface);
 }
 .adm-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16rpx;
+  gap: var(--cm-space-md);
   flex-wrap: wrap;
   min-width: 0;
 }
 .adm-row > view, .adm-row > text { min-width: 0; }
-.adm-title { font-size: 32rpx; line-height: 1.4; font-weight: 650; }
-.adm-sub { font-size: 27rpx; line-height: 1.5; color: #455976; }
-.adm-meta { font-size: 25rpx; color: #5a6981; line-height: 1.5; }
+.adm-title { font-size: var(--cm-font-title); line-height: 1.4; font-weight: 650; }
+.adm-sub { font-size: var(--cm-font-sub); line-height: 1.5; color: var(--cm-secondary); }
+.adm-meta { font-size: var(--cm-font-meta); color: var(--cm-muted); line-height: 1.5; }
 .adm-digits { font-variant-numeric: tabular-nums; }
-.adm-code { font: 25rpx/1.6 Menlo, monospace; word-break: break-all; }
+.adm-code { font: var(--cm-font-meta)/1.6 Menlo, monospace; word-break: break-all; }
 .adm-btn, .adm-link, .adm-chip, .adm-reset {
   display: flex;
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
-  gap: 8rpx;
+  gap: var(--cm-space-xs);
   min-width: 0;
   max-width: 100%;
-  min-height: 44px;
+  min-height: var(--cm-size-hit);
   height: auto;
   width: auto;
   margin: 0;
@@ -61,30 +71,30 @@ button.adm-btn[size="mini"], button.adm-chip[size="mini"],
 button.adm-link[size="mini"], button.adm-reset[size="mini"] { display:flex!important; }
 .adm-btn::after, .adm-link::after, .adm-chip::after, .adm-reset::after { border: none; }
 .adm-btn, button.adm-btn {
-  border-radius: 16rpx;
-  padding: 16rpx 28rpx;
-  background-color: #214bc1;
+  border-radius: var(--cm-radius-button);
+  padding: var(--cm-space-md) var(--cm-space-card);
+  background-color: var(--cm-primary);
   text-align: center;
   font-weight: 600;
-  font-size: 29rpx;
-  color: #fff;
+  font-size: var(--cm-font-body);
+  color: var(--cm-on-primary);
 }
-.adm-btn.secondary { color: #214bc1; background: #ecf2ff; }
-.adm-btn.danger { color: #b12b36; background: #fff0ef; }
+.adm-btn.secondary { color: var(--cm-primary); background: var(--cm-primary-soft); }
+.adm-btn.danger { color: var(--cm-danger); background: var(--cm-danger-soft); }
 .adm-link, button.adm-link {
-  color: #214bc1;
-  font-size: 27rpx;
+  color: var(--cm-primary);
+  font-size: var(--cm-font-sub);
   font-weight: 550;
   flex-shrink: 0;
 }
 .adm-chip, button.adm-chip {
-  color: #455976;
-  background: #f1f4f9;
-  border-radius: 16rpx;
-  padding: 12rpx 22rpx;
-  font-size: 26rpx;
+  color: var(--cm-secondary);
+  background: var(--cm-surface-soft);
+  border-radius: var(--cm-radius-button);
+  padding: var(--cm-space-sm) var(--cm-space-section);
+  font-size: var(--cm-font-label);
 }
-.adm-chip.active { color: #214bc1; background: #e8efff; font-weight: 650; }
+.adm-chip.active { color: var(--cm-primary); background: var(--cm-selected); font-weight: 650; }
 .adm-btn[disabled], .adm-link[disabled], .adm-chip[disabled], .adm-reset[disabled] {
   opacity: .5;
   pointer-events: none;
@@ -97,23 +107,23 @@ button.adm-link[size="mini"], button.adm-reset[size="mini"] { display:flex!impor
   width: 100%;
   min-width: 0;
   height: 88rpx;
-  min-height: 44px;
-  padding: 0 20rpx;
-  color: #151e32;
-  font-size: 29rpx;
+  min-height: var(--cm-size-hit);
+  padding: 0 var(--cm-space-lg);
+  color: var(--cm-text);
+  font-size: var(--cm-font-body);
   line-height: 1.5;
-  border-radius: 14rpx;
-  background: #f5f7fb;
-  border: 1rpx solid #e0e6f1;
+  border-radius: var(--cm-radius-input);
+  background: var(--cm-input);
+  border: 1rpx solid var(--cm-border);
 }
-textarea.adm-input { height: 190rpx; padding: 20rpx; }
-.adm-empty { padding: 52rpx 24rpx; text-align: center; color: #5a6981; font-size: 27rpx; }
-.adm-error { border-radius: 16rpx; background: #ffefec; color: #a52a2a; padding: 18rpx 20rpx; font-size: 27rpx; }
-.adm-divider { height: 1rpx; margin: 20rpx 0; background: #e5eaf3; }
-.adm-shield { position: fixed; top: 0; left: 0; bottom: 0; right: 0; z-index: 1000; background: #f4f6fa; }
+textarea.adm-input { height: 190rpx; padding: var(--cm-space-lg); }
+.adm-empty { padding: var(--cm-space-blank) var(--cm-space-xl); text-align: center; color: var(--cm-muted); font-size: var(--cm-font-sub); }
+.adm-error { border-radius: var(--cm-radius-button); background: var(--cm-danger-soft); color: var(--cm-danger); padding: var(--cm-space-row) var(--cm-space-lg); font-size: var(--cm-font-sub); }
+.adm-divider { height: 1rpx; margin: var(--cm-space-lg) 0; background: var(--cm-divider); }
+.adm-shield { position: fixed; top: 0; left: 0; bottom: 0; right: 0; z-index: 1000; background: var(--cm-page); }
 @media (max-width: 340px) {
-  .adm-page { padding-left: 20rpx; padding-right: 20rpx; }
-  .adm-card { padding: 22rpx; }
-  .adm-input, .adm-link, button.adm-link { font-size: 14px; }
-  .adm-meta { font-size: 12px; }
+  .adm-page { padding-left: var(--cm-space-lg); padding-right: var(--cm-space-lg); }
+  .adm-card { padding: var(--cm-space-section); }
+  .adm-input, .adm-link, button.adm-link { font-size: var(--cm-font-small-fixed); }
+  .adm-meta { font-size: var(--cm-font-caption-fixed); }
 }

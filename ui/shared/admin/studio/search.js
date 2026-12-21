@@ -9,7 +9,7 @@ const names = Object.fromEntries(scopes.map(([id,name])=>[id,name]))
 const orderScope=kind=>kind==='auto'||kind==='orders'
 // Preserve exact matches from other modules without a second order lookup.
 const maybeOther=q=>!/^M(?:[a-f0-9]{30}|\d{8}(?:-\d{6}-[A-Z0-9]{6}(?:-\d{2})?)?)$/.test(q) &&
-  (q==='first'||/^[\w-]{12,64}$/.test(q)||/^[A-F0-9]{8}$/.test(q)||/^[A-Z][\w-]{5,47}$/.test(q))
+  (/^[\w-]{12,64}$/.test(q)||app.matchesSearch?.(q))
 Page(screen({
   title:'全局查找',permission:'studio.search',
   data:{kind:'auto',kinds:[],value:'',items:[],searched:false,today:'',from:'',to:'',
