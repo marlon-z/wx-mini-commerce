@@ -1,4 +1,6 @@
-# 2.0.0 开发分支
+# [2.0.0 正式版](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.0)
+
+发行标签 `v2.0.0` 固定在 `5a9c9bc2819022afc9aaf33c61716393e99d2795`。已接入项目可以使用原锁文件核验。
 
 [新标准](docs/admin-standard.md)覆盖管理工作台、搜索、云资源服务、主题和公共会员模板。[接入指南](docs/integration.md)说明页面交接与旧业务保留。运行 [界面校验](tools/verify-console.js) 及[回归](docs/acceptance.md)。客户端协议升级为 client.v2，必须同时完成管理服务接线和客户端提审。原账本不迁移。[恢复](docs/upgrade.md)时用旧应用配套提交及依赖锁，避免单独降级。
 

@@ -5,12 +5,14 @@
 打开目标项目。阅读项目规则，确认主包路径、原订单入口、分包、云函数、微信身份、商品、权益及账本。记录可恢复的提交和配置。首次接入使用满足 [标准后台](admin-standard.md) 的最新兼容稳定版。在没有相应稳定版时，按用户选定的开发分支固定完整提交。程序集成需要私有库读取权限。
 
 ```sh
-git submodule add -b codex/commerce-2.0 https://github.com/marlon-z/wx-mini-commerce.git packages/commerce/kit
+git submodule add https://github.com/marlon-z/wx-mini-commerce.git packages/commerce/kit
+git -C packages/commerce/kit switch --detach v2.0.0
+git add packages/commerce/kit
 git -C packages/commerce/kit rev-parse HEAD
 node packages/commerce/kit/tools/release.js digest
 ```
 
-已有子模块的项目复用原目录。记录提交、版本、协议、摘要和开发渠道，固定实际构建版本。不要仅修改版本号。仅想查看纯净工程时，进入商业库执行 `node tools/assemble.js ../commerce-preview`，目标应为新目录。游客工程只用于本地验收。
+上述示例适用于首次接入。对照 [v2.0.0 发行记录](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.0)，核实提交及源码摘要后再装配。已有子模块的项目复用原目录。记录提交、版本、协议、摘要和开发渠道，固定实际构建版本。不要仅修改版本号。仅想查看纯净工程时，进入商业库执行 `node tools/assemble.js ../commerce-preview`，目标应为新目录。游客工程只用于本地验收。
 
 ## 2. 交接页面与主题
 
