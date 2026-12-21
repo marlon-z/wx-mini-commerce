@@ -7,14 +7,14 @@
     <view class="adm-card">
       <view class="adm-row">
         <text class="adm-title">套餐资源点</text>
-        <text class="quota-scope">全环境合计</text>
+        <text class="quota-scope">当前环境</text>
       </view>
       <view class="adm-meta quota-cycle">{{resources.period}}</view>
       <view class="quota-main">
-        <view class="quota-ring {{resources.tone}}" style="background-image:conic-gradient(currentColor {{resources.angle}}deg, var(--cm-meter-track) 0deg)">
+        <view class="quota-ring {{resources.tone}}" style="background-image:conic-gradient(currentColor {{resources.leftAngle}}deg, var(--cm-meter-track) 0deg)">
           <view class="quota-inner">
-            <text class="quota-pct">{{resources.percent}}</text>
-            <text class="adm-meta">已用</text>
+            <text class="quota-pct">{{resources.leftPercent}}</text>
+            <text class="adm-meta">剩余</text>
           </view>
         </view>
         <view class="quota-meters">
@@ -34,7 +34,7 @@
     </view>
     <view class="adm-card" wx:if="{{resources.ready}}">
       <view class="adm-title">资源用量</view>
-      <view class="adm-meta quota-cycle">容量按腾讯云返回的 MB 显示。0 MB 也可能是统计精度或延迟所致。</view>
+      <view class="adm-meta quota-cycle">容量 ≥ 1024 MB 时以 GB 显示。0 MB 可能受统计精度或延迟影响。</view>
       <view class="adm-row quota-row" wx:for="{{resources.counters}}" wx:key="name">
         <view><view>{{item.name}}</view><view class="adm-meta">{{item.unit}}</view></view>
         <text class="quota-value">{{item.value}}</text>

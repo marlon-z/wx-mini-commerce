@@ -31,7 +31,7 @@ function viewResources(data,clock,unconfigured=false) {
   const stale=ready&&(age==null||age>900000)
   const leftPercent=known(ratio)?format(Math.max(0,1-ratio)*100)+'%':'—'
   const leftAngle=known(ratio)?Math.round(Math.max(0,1-ratio)*36000)/100:0
-  const brief=[{...counters[0],name:'数据库'},counters[1],{...counters[2],name:'本月调用'}]
+  const brief=[{...counters[0],name:'数据库'},counters[1],{...counters[2],prefix:'本月'}]
   return {period,ready,stale,percent,leftPercent,leftAngle,brief,angle:known(ratio)?Math.round(Math.min(ratio,1)*36000)/100:0,
     tone:!known(ratio)?'empty':ratio>=.9?'near':ratio>=.75?'watch':'normal',
     used:format(used),limit:format(limit),left:known(ratio)?format(Math.max(limit-used,0)):'—',

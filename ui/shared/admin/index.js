@@ -1,5 +1,7 @@
 'use strict'
 const app=require('./application')
+const {kitVersion}=require('../utils/commerce-sdk/build-info')
+const shortcutLimit=6
 const {viewResources}=require('./studio/resource-view')
 const {revision}=require('./commerce/changes')
 const lifetime=require('./commerce/lifetime')
@@ -46,7 +48,7 @@ function view(data) {
 }
 Page(screen({
   title:'管理工作台',permission:'studio.overview',revalidate:true,
-  data:{periods,period:0,panel:null,extras:[],resources:null,lifetime:null,markers:{},canMonitor:false,readyData:false,options:[],links:[],hidden:false,today:date(Date.now()),fromDay:'',toDay:'',custom:false},
+  data:{kitVersion,shortcutLimit,selectedCount:0,periods,period:0,panel:null,extras:[],resources:null,lifetime:null,markers:{},canMonitor:false,readyData:false,options:[],links:[],hidden:false,today:date(Date.now()),fromDay:'',toDay:'',custom:false},
   beforeReveal() {
     return {editing:false,readyData:false,resources:null,markers:{},panel:null,lifetime:null,figures:null,members:null,extras:[]}
   },
@@ -58,7 +60,8 @@ Page(screen({
     const pref=getPref('shortcuts_'+this.data.role,choices.slice(0,4).map(x=>x[0]))
     const selected=Array.isArray(pref)?pref.map(id=>id==='payments'?'refunds':app.shortcutAliases?.[id]||id):[]
     const options=choices.map(([id,label,,marker=''])=>({id,label,marker,on:selected.includes(id)}))
-    this.setData({options,extras,links:options.filter(x=>x.on),canSearch:api.can('studio.search'),hidden:getPref('amounts',false)===true,
+    const links=options.filter(x=>x.on)
+    this.setData({options,extras,links,selectedCount:links.length,canSearch:api.can('studio.search'),hidden:getPref('amounts',false)===true,
       canSeeMoney:api.can('finance.report'),canSeeMembers:api.can('members.list'),
       today:date(Date.now()),canMonitor:api.can('ops.health'),
       ...(first?{fromDay:date(Date.now()),toDay:date(Date.now())}:{})})
@@ -112,7 +115,7 @@ Page(screen({
     return api.call('studio.overview',params).then(r=>commit({...view(r),summaryRevision}))
   },
   selectPeriod(e) {
-    if(this.data.loading)return
+    if(this.data.loading || this.data.editing)return
     const i=Number(e.currentTarget.dataset.i)
     if(i===4)return this.setData({custom:!this.data.custom,start:this.data.fromDay,end:this.data.toDay})
     if(i===this.data.period)return this.setData({custom:false})
@@ -121,7 +124,7 @@ Page(screen({
   },
   pickDate(e) { this.setData({[e.currentTarget.dataset.field]:e.detail.value}) },
   applyPeriod() {
-    if(this.data.loading)return
+    if(this.data.loading || this.data.editing)return
     const {start,end}=this.data
     if(start>end || midnight(end)-midnight(start)>=93*DAY)return toast('请选择不超过 93 天的日期区间')
     this.setData({period:4,fromDay:start,toDay:end,custom:false,readyData:false})
@@ -130,22 +133,29 @@ Page(screen({
   toggleMoney() {
     if(putPref('amounts',!this.data.hidden))this.setData({hidden:!this.data.hidden})
   },
-  customize() { this.setData({editing:true}) },
+  customize() {
+    if(!this.data.locked && !this.data.loading)this.setData({editing:true,custom:false})
+  },
   checkLink(e) {
+    if(this.data.locked || !this.data.editing)return
     const options=this.data.options.map(x=>x.id===e.currentTarget.dataset.id?{...x,on:!x.on}:x)
-    if(options.filter(x=>x.on).length>6)return toast('最多保留 6 个入口')
-    this.setData({options})
+    const selectedCount=options.filter(x=>x.on).length
+    if(selectedCount>shortcutLimit)return toast('最多保留 '+shortcutLimit+' 个入口')
+    this.setData({options,selectedCount})
   },
   saveLinks() {
+    if(this.data.locked || !this.data.editing)return
     const links=this.data.options.filter(x=>x.on)
     if(putPref('shortcuts_'+this.data.role,links.map(x=>x.id)))this.setData({links,editing:false})
   },
-  leaveStep() {
+  cancelLinks() {
     if(!this.data.editing)return false
-    this.setData({editing:false})
-    this.ready(false)
+    const selected=new Set(this.data.links.map(x=>x.id))
+    const options=this.data.options.map(x=>({...x,on:selected.has(x.id)}))
+    this.setData({editing:false,options,selectedCount:selected.size})
     return true
   },
+  leaveStep() { return this.cancelLinks() },
   openExtension(e) {
     if(this.data.locked||this.data.editing)return
     const route=extensionRoute(this.registered?.find(item=>item.id===e.currentTarget.dataset.id))

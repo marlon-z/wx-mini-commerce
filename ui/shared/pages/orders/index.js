@@ -201,7 +201,9 @@ Page(timelinePage({
     if (focus) expanded = this.focusId
     if (!rows.some(item => item.orderId === expanded)) expanded = ''
     if (focus || !this.cursor) this.focusId = null
-    const countText = (this.cursor ? '已加载 ' : '共 ') + sorted.length + ' 笔订单'
+    const countText = this.cursor && group !== 'all'
+      ? '已加载订单中匹配 ' + rows.length + ' 笔'
+      : (this.cursor ? '已加载 ' : '共 ') + rows.length + ' 笔订单'
     this.setData({ rows, countText, more: !!this.cursor, expanded }, () => {
       if (!this.visible || !wx.pageScrollTo) return
       if (focus) wx.pageScrollTo({ selector: '#' + expanded, offsetTop: -this.data.navHeight - 60, duration: 0 })

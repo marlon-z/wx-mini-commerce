@@ -1,15 +1,17 @@
 {
-  "version": "2.0.0",
-  "minimum": "1.6.0",
+  "version": "2.0.1",
+  "minimum": "2.0.0",
   "notes": [
-    "统一管理工作台、综合搜索、云资源监控、会员组件与主题。",
-    "首次从 1.x 升级需移交页面归属、注册管理服务及资源权限，更新客户端并提审。保留原数据。"
+    "工作台底部显示内置商业系统版本，快捷入口编辑时显示已选数量，支持取消。",
+    "云资源首页和详情均显示当前环境的剩余比例，补全云函数调用和容量单位说明。",
+    "我的订单按当前筛选统计笔数。后台、README 和 SKILL 共用一句话接入指令。",
+    "从 2.0.0 升级只需更新客户端并提审，无需部署云函数或迁移数据。"
   ],
-  "cloud": true,
+  "cloud": false,
   "client": true,
   "review": true,
-  "compatible": false,
-  "migration": true,
+  "compatible": true,
+  "migration": false,
   "rollback": true,
   "cloudOnly": false
 }

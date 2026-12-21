@@ -6,13 +6,13 @@
 
 ```sh
 git submodule add https://github.com/marlon-z/wx-mini-commerce.git packages/commerce/kit
-git -C packages/commerce/kit switch --detach v2.0.0
+git -C packages/commerce/kit switch --detach v2.0.1
 git add packages/commerce/kit
 git -C packages/commerce/kit rev-parse HEAD
 node packages/commerce/kit/tools/release.js digest
 ```
 
-上述示例适用于首次接入。对照 [v2.0.0 发行记录](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.0)，核实提交及源码摘要后再装配。已有子模块的项目复用原目录。记录提交、版本、协议、摘要和开发渠道，固定实际构建版本。不要仅修改版本号。仅想查看纯净工程时，进入商业库执行 `node tools/assemble.js ../commerce-preview`，目标应为新目录。游客工程只用于本地验收。
+上述示例适用于首次接入。对照 [v2.0.1 发行记录](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.1)，核实提交及源码摘要后再装配。已有子模块的项目复用原目录。记录提交、版本、协议、摘要和开发渠道，固定实际构建版本。不要仅修改版本号。仅想查看纯净工程时，进入商业库执行 `node tools/assemble.js ../commerce-preview`，目标应为新目录。游客工程只用于本地验收。
 
 ## 2. 交接页面与主题
 

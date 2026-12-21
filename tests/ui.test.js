@@ -85,6 +85,12 @@ test('the preview is read-only, hides private content on exit and never exposes 
     if(route==='admin/studio/version'){
       page.toggleGuide()
       assert.ok(page.data.aiOpen&&page.data.aiText)
+      page.selectGuide({currentTarget:{dataset:{id:'install'}}})
+      let copied
+      global.wx.setClipboardData=({data,success})=>{copied=data; success()}
+      await page.copyGuide()
+      assert.equal(copied,require('../ui/shared/admin/studio/install-text').instruction)
+      assert.equal(copied,page.data.aiText)
     }
     page.onHide()
     assert.equal(page.data.locked,true)
@@ -337,4 +343,60 @@ test('the portal does not expose a channel-disabled product',async t=>{
   await home.onShow()
   assert.equal(home.data.error,'')
   assert.deepEqual(home.data.cards,[])
+})
+
+test('workbench shows the installed kit, tracks shortcut drafts and cancels without writes',async t=>{
+  const saved=new Map(), toasts=[]
+  const {dir,load,requests}=preview(t,{wx:{
+    getStorageSync:key=>saved.get(key)??'',
+    setStorageSync:(key,value)=>saved.set(key,value),
+    showToast:({title})=>toasts.push(title)
+  }})
+  // Include application-owned shortcuts so this also covers the six-item limit.
+  const ext=require(path.join(dir,'admin/application'))
+  ext.shortcutsAfter={orders:[['one','报表一','orders.list'],['two','报表二','orders.list'],['three','报表三','orders.list']]}
+  const page=load('admin/index')
+  await page.onShow()
+  const markup=fs.readFileSync(path.join(dir,'admin/index.wxml'),'utf8')
+  assert.equal(page.data.kitVersion,'1.0.0') // from this fixture, never a release literal
+  assert.match(markup,/商业系统 v\{\{kitVersion\}\}/)
+  assert.match(markup,/已选 \{\{selectedCount\}\}\/\{\{shortcutLimit\}\}/)
+  assert.match(markup,/bindtap="cancelLinks">取消/)
+  assert.match(markup,/当前环境/)
+  const ids=()=>page.data.links.map(x=>x.id)
+  const original=ids()
+  const pick=id=>page.checkLink({currentTarget:{dataset:{id}}})
+  const available=page.data.options.filter(x=>!x.on)
+  assert.ok(available.length>=3)
+  page.customize()
+  assert.equal(page.data.selectedCount,4)
+  pick(available[0].id)
+  pick(available[1].id)
+  pick(available[2].id)
+  assert.equal(page.data.selectedCount,6)
+  assert.equal(page.data.options.filter(o=>o.on).length,6)
+  assert.equal(toasts.at(-1),'最多保留 6 个入口')
+  page.selectPeriod({currentTarget:{dataset:{i:1}}})
+  assert.equal(page.data.readyData,true)
+  page.cancelLinks()
+  assert.equal(page.data.editing,false)
+  assert.deepEqual(ids(),original)
+  assert.deepEqual(page.data.options.filter(x=>x.on).map(x=>x.id),original)
+  assert.equal(saved.size,0)
+  page.customize()
+  pick(original[0])
+  assert.equal(page.data.selectedCount,3)
+  page.saveLinks()
+  assert.deepEqual(ids(),original.slice(1))
+  assert.equal(saved.size,1)
+  page.customize()
+  pick(original[0])
+  assert.equal(page.leaveStep(),true)
+  assert.equal(page.data.selectedCount,3)
+  assert.deepEqual(ids(),original.slice(1))
+  page.onHide()
+  await page.onShow()
+  assert.deepEqual(ids(),original.slice(1))
+  assert.equal(requests(),0)
+  page.onUnload()
 })

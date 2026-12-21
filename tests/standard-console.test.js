@@ -34,12 +34,14 @@ test('new and existing applications use the same dashboard, services and members
   assert.ok(audit(app).failures.some(f=>f.includes('studio/resources')))
 })
 test('onboarding prompt is identical in the two guides and on the phone',()=>{
+  const expected='阅读 https://github.com/marlon-z/wx-mini-commerce 的 README.md 和 SKILL.md，按照规范为当前微信小程序完整接入最新兼容的正式版，完成测试后给我验收。'
+  assert.equal(instruction,expected)
   for(const doc of ['README.md','SKILL.md']){
-    const text = fs.readFileSync(path.join(__dirname,'..',doc),'utf8')
-    assert.ok(text.includes(instruction), doc)
+    const text=fs.readFileSync(path.join(__dirname,'..',doc),'utf8')
+    assert.equal(text.split(expected).length,2,doc)
+    assert.ok(text.includes('```text\n'+instruction+'\n```'),doc)
+    assert.doesNotMatch(text,/codex\/commerce-2\.0/)
   }
-  assert.match(instruction,/云资源/)
-  assert.match(instruction,/verify-console/)
 })
 
 test('the server probe checks actions under owner scope without writing or leaking identity or amounts', async()=>{

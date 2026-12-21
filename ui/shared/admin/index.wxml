@@ -7,7 +7,7 @@
     <view class="lens" aria-hidden="true"></view><text>查订单号、流水或用户 ID</text>
   </button>
   <view wx:if="{{role !== 'support'}}" class="period st-block">
-    <button wx:for="{{periods}}" wx:key="*this" size="mini" disabled="{{loading}}" class="adm-reset day {{period === index ? 'selected' : ''}}" bindtap="selectPeriod" data-i="{{index}}">{{item}}</button>
+    <button wx:for="{{periods}}" wx:key="*this" size="mini" disabled="{{loading || editing}}" class="adm-reset day {{period === index ? 'selected' : ''}}" bindtap="selectPeriod" data-i="{{index}}">{{item}}</button>
   </view>
   <view wx:if="{{custom}}" class="adm-card">
     <view class="st-field">
@@ -53,7 +53,7 @@
     </view>
     <view wx:if="{{canMonitor}}" class="adm-card res-card">
       <view class="st-heading">
-        <view class="adm-title">云资源<text class="res-scope">全环境</text></view>
+        <view class="adm-title">云资源<text class="res-scope">当前环境</text></view>
         <button size="mini" class="adm-link" data-id="health" bindtap="jump">查看详情</button>
       </view>
       <view wx:if="{{!resources}}" class="adm-meta">正在读取套餐用量</view>
@@ -71,7 +71,8 @@
         </view>
         <view class="res-detail">
           <view wx:for="{{resources.brief}}" wx:key="name">
-            <view class="adm-meta">{{item.name}}</view><view class="res-unit adm-digits">{{item.value}}</view>
+            <view class="adm-meta">{{item.name}}</view>
+            <view class="res-unit adm-digits"><text wx:if="{{item.prefix && item.value !== '—'}}" class="res-caption">{{item.prefix}} </text>{{item.value}}</view>
           </view>
         </view>
         <view class="res-foot">{{resources.stale ? '上次同步' : '查询于'}} {{resources.readAt}} · 统计有延迟</view>
@@ -109,13 +110,17 @@
       </button>
     </view>
     <view wx:if="{{options.length}}" class="adm-card">
-      <view class="st-heading">
+      <view class="st-heading quick-head">
         <text class="adm-title">快捷入口</text>
-        <button wx:if="{{!editing}}" size="mini" class="adm-link" bindtap="customize">调整</button>
-        <button wx:else size="mini" class="adm-link" bindtap="saveLinks">完成</button>
+        <button wx:if="{{!editing}}" size="mini" class="adm-link" disabled="{{loading}}" bindtap="customize">调整</button>
+        <view wx:else class="quick-actions">
+          <text class="adm-meta adm-digits" aria-live="polite">已选 {{selectedCount}}/{{shortcutLimit}}</text>
+          <button size="mini" class="adm-link quick-cancel" bindtap="cancelLinks">取消</button>
+          <button size="mini" class="adm-link" bindtap="saveLinks">完成</button>
+        </view>
       </view>
       <view wx:if="{{editing}}" class="st-chip-row">
-        <button wx:for="{{options}}" wx:key="id" size="mini" class="adm-chip {{item.on ? 'active' : ''}}" data-id="{{item.id}}" bindtap="checkLink">
+        <button wx:for="{{options}}" wx:key="id" size="mini" class="adm-chip {{item.on ? 'active' : ''}}" data-id="{{item.id}}" aria-pressed="{{item.on}}" bindtap="checkLink">
           <view class="st-radio {{item.on ? 'checked' : ''}}"></view>{{item.label}}
         </button>
       </view>
@@ -126,5 +131,6 @@
     </view>
     <view class="adm-row adm-meta"><text>{{roleText}} · 北京时间</text><button size="mini" class="adm-link" bindtap="retry" disabled="{{loading || editing}}">刷新</button></view>
   </block>
+  <view wx:if="{{kitVersion}}" class="kit-version adm-meta adm-digits">商业系统 v{{kitVersion}}</view>
 </view>
 <admin-nav wx:if="{{!locked}}" active="home" markers="{{markers}}"/>

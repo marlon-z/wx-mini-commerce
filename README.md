@@ -2,7 +2,7 @@
 
 在微信小程序里接入**虚拟支付、订单、会员权益和管理后台**。多个小程序共用一套交易代码，各自使用自己的 AppID、云环境、数据库和支付凭据，独立决定何时升级。
 
-**正式版** [v2.0.0](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.0) · [源码](https://github.com/marlon-z/wx-mini-commerce/tree/v2.0.0) · [更新记录](CHANGELOG.md) · [AI 工作指南](SKILL.md)
+**正式版** [v2.0.1](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.1) · [源码](https://github.com/marlon-z/wx-mini-commerce/tree/v2.0.1) · [更新记录](CHANGELOG.md) · [AI 工作指南](SKILL.md)
 
 [让 AI 接入](#让-ai-接入) · [先看效果](#先看效果) · [功能清单](#功能清单) · [接入与验收](#接入与验收) · [扩展与升级](#扩展与升级) · [开发文档](#开发文档)
 
@@ -10,27 +10,9 @@
 
 在 AI 编程工具中打开**目标小程序的项目目录**，让 AI 能读取本仓库，然后复制下面这一句话。新项目和已有小程序都适用。
 
-```
+```text
 阅读 https://github.com/marlon-z/wx-mini-commerce 的 README.md 和 SKILL.md，按照规范为当前微信小程序完整接入最新兼容的正式版，完成测试后给我验收。
 ```
-
-<details>
-<summary>查看 2.0.0 客户端内置的完整接入指令</summary>
-
-以下是 v2.0.0 客户端内置文案，供版本核对。新项目只需复制上方短指令。
-
-```text
-阅读 https://docs.cloudbase.net/skill.md，帮我接入云开发，我主要做微信小程序开发。
-再阅读我授权的商业库 https://github.com/marlon-z/wx-mini-commerce/blob/codex/commerce-2.0/SKILL.md
-为当前小程序直接接入标准商业系统。读取项目及商业库的 README.md、AGENTS.md、SKILL.md、contracts/console.json、docs/integration.md 和 docs/acceptance.md。
-优先用具备完整标准后台的最新兼容稳定版。尚无时锁定 codex/commerce-2.0 的 2.0.0 开发提交，记录提交与摘要。
-完整装配公共工作台、日期统计、综合搜索、云资源监控、订单、支付、退款、财务、会员、商品、人员、审计和版本管理。直接使用公共页面与主题，禁止重写简版或省略标准功能。专属活动、计费和报表通过扩展接入。
-如有旧系统，保留商品、用户、历史订单、付款凭据和有效权益，验证续费、退款与旧客户端兼容。先核对应用、环境、登录和权限，缺授权时主动打开授权页，已授权的步骤直接继续。
-完成本地接入和测试，执行商业库的 node tools/verify-console.js 小程序源码目录。按本次授权部署、联调，涉及现网切换、实付退款或发布时集中确认尚未授权的操作。
-把定制位置和验证命令写入项目 AGENTS.md。交付真机预览码和逐项验收表，分开说明本地、云端、真机结果与未完成项，建议下一步。
-```
-
-</details>
 
 **什么时候需要你操作？** 已登录且能确定目标环境时，AI 可以直接继续。遇到扫码、私有仓库访问或支付凭据配置，AI 会引导你在对应的授权页或服务端配置界面完成。新建或购买环境、迁移线上数据、切换现有支付入口、真实交易和发布，按实际需要集中确认。
 
@@ -51,7 +33,7 @@
 
 [界面参考图](docs/screens/README.md) · [工作台功能标准](docs/admin-standard.md) · [配色及组件](docs/ui-standard.md) · [存量项目接入](docs/integration.md) · [验收表](docs/acceptance.md) · [升级与恢复](docs/upgrade.md)
 
-从 1.x 升级时要交接工作台文件、注册新的管理接口及路由，原有交易数据沿用。首次接入请使用正式发行的标签和校验清单。已锁定 `5a9c9bc` 且源码摘要一致的项目可继续使用原版本锁。
+从 1.x 升级时要交接工作台文件、注册新的管理接口及路由，原有交易数据沿用。首次接入请使用正式发行的标签和校验清单。已接入 2.0.0 的项目可按[升级说明](docs/upgrade.md)更新客户端，无需迁库或重新部署云函数。
 
 ## 先看效果
 
@@ -60,7 +42,7 @@
 用 Node.js 22 和微信开发者工具即可本地预览。已有本库源码时，进入仓库根目录直接执行最后一行。输出目录必须尚未创建。
 
 ```sh
-git clone --branch v2.0.0 --single-branch https://github.com/marlon-z/wx-mini-commerce.git
+git clone --branch v2.0.1 --single-branch https://github.com/marlon-z/wx-mini-commerce.git
 cd wx-mini-commerce
 node tools/assemble.js ../commerce-preview
 ```
@@ -68,7 +50,7 @@ node tools/assemble.js ../commerce-preview
 在微信开发者工具中导入生成的 **`commerce-preview/` 根目录**，选择包含 `project.config.json` 的那一层。
 
 - **看界面**　打开会员中心、我的订单和管理工作台。游客预览只读，商品和订单为空，不连接正式云环境。
-- **找 AI 指令**　「管理工作台 → 更多 → 版本记录 → 接入 AI 开发工具」提供随客户端版本打包的指令。「首次接入」与本页展开的完整指令相同。
+- **找 AI 指令**　「管理工作台 → 更多 → 版本记录 → 接入 AI 开发工具」提供随客户端版本打包的指令。「首次接入」与本页开头的短指令相同。
 - **看交易流程**　在商业库根目录运行下面的示例。结果显示在终端，预览页面仍为空。两个示例都使用模拟支付。
 
 | 命令 | 预期结果 |

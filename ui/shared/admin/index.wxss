@@ -27,6 +27,11 @@ button.stat[size="mini"] { display:flex!important; align-items:center; flex:1; f
 button.stat[disabled],button.money[disabled] { opacity:1; background:transparent; color:inherit; }
 .value { font-size:var(--cm-font-stat); font-weight:650; }
 .caption { color:var(--cm-subtle); font-size:var(--cm-font-small); text-align:center; }
+.kit-version { text-align:center; padding:var(--cm-space-sm) 0; font-size:var(--cm-font-hint); }
+.quick-head { flex-wrap:wrap; }
+.quick-actions { display:flex; align-items:center; margin-left:auto; gap:var(--cm-space-sm); }
+.quick-actions button.adm-link { min-width:var(--cm-size-hit); }
+.quick-actions button.quick-cancel { color:var(--cm-secondary); font-weight:400; }
 .quick { display:flex; flex-wrap:wrap; gap:var(--cm-space-md); }
 .quick button { width:47%; flex:1 0 45%; }
 .empty-line { padding:var(--cm-space-md) 0; }

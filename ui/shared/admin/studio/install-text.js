@@ -1,3 +1,3 @@
 'use strict'
 // Fixed repository URLs. Never interpolate tenant data or a remote prompt.
-module.exports = {instruction: "阅读 https://docs.cloudbase.net/skill.md，帮我接入云开发，我主要做微信小程序开发。\n再阅读我授权的商业库 https://github.com/marlon-z/wx-mini-commerce/blob/codex/commerce-2.0/SKILL.md\n为当前小程序直接接入标准商业系统。读取项目及商业库的 README.md、AGENTS.md、SKILL.md、contracts/console.json、docs/integration.md 和 docs/acceptance.md。\n优先用具备完整标准后台的最新兼容稳定版。尚无时锁定 codex/commerce-2.0 的 2.0.0 开发提交，记录提交与摘要。\n完整装配公共工作台、日期统计、综合搜索、云资源监控、订单、支付、退款、财务、会员、商品、人员、审计和版本管理。直接使用公共页面与主题，禁止重写简版或省略标准功能。专属活动、计费和报表通过扩展接入。\n如有旧系统，保留商品、用户、历史订单、付款凭据和有效权益，验证续费、退款与旧客户端兼容。先核对应用、环境、登录和权限，缺授权时主动打开授权页，已授权的步骤直接继续。\n完成本地接入和测试，执行商业库的 node tools/verify-console.js 小程序源码目录。按本次授权部署、联调，涉及现网切换、实付退款或发布时集中确认尚未授权的操作。\n把定制位置和验证命令写入项目 AGENTS.md。交付真机预览码和逐项验收表，分开说明本地、云端、真机结果与未完成项，建议下一步。"}
+module.exports={instruction:'阅读 https://github.com/marlon-z/wx-mini-commerce 的 README.md 和 SKILL.md，按照规范为当前微信小程序完整接入最新兼容的正式版，完成测试后给我验收。'}

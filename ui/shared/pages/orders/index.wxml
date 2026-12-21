@@ -87,7 +87,7 @@
     <view wx:elif="{{!error && !loading}}" class="empty">
       <view wx:if="{{more}}">已加载的订单中暂无匹配结果</view>
       <view wx:elif="{{tab}}">暂无{{tabs[tab]}}订单</view>
-      <view wx:else>当前微信账号暂无会员订单</view>
+      <view wx:else>暂无订单</view>
     </view>
     <button wx:if="{{more && !error}}" size="mini" class="plain more" bindtap="onLoadMore"
       disabled="{{busy || !!loading}}">{{loading === '正在加载更多订单' ? loading : '加载更多'}}</button>
