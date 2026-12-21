@@ -2,7 +2,7 @@
 const {bill,format:{money}}=require('../commerce-sdk/index')
 
 // The WeChat reason code is separate from the optional private audit note.
-const reasons=['暂无描述','产品问题','售后问题','用户主动退款','价格问题','其他原因']
+const reasons=['暂无描述','产品问题','售后问题','主动退款','价格问题','其他原因']
 const pending=trade=>['queued','processing','uncertain'].includes(trade.refundState)
 const canSubmit=trade=>trade?.canSubmitRefund===true&&trade.payment?.channel==='wx'&&
   !trade.payment.refunded&&!trade.payment.conflict&&!trade.payment.pendingRefund&&

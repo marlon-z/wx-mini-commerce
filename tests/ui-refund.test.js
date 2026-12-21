@@ -69,11 +69,12 @@ test('refund defaults to the remaining balance, requires explicit amount and tra
   assert.equal(page.data.form.amount,'7.99')
   assert.equal(page.data.form.refundAmountText,'¥7.99')
   assert.equal(page.data.form.refundReason,'3')
+  assert.equal(page.data.form.reasons[page.data.form.refundReason],'主动退款')
   config.confirm=false
   await page.submit()
   assert.match(prompts[0].title,/确认退款 ¥7\.99/)
   assert.equal(prompts[0].confirmText,'确认退款')
-  for(const value of ['¥7.99','M20261231-02','普通支付','用户主动退款'])assert.ok(prompts[0].content.includes(value),value)
+  for(const value of ['¥7.99','M20261231-02','普通支付','退款原因 主动退款'])assert.ok(prompts[0].content.includes(value),value)
   assert.equal(writes.length,0)
   config.confirm=true
   await Promise.all([page.submit(),page.submit()])
