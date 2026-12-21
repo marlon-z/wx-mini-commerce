@@ -1,3 +1,7 @@
+# 2.0.0 开发分支
+
+[新标准](docs/admin-standard.md)覆盖管理工作台、搜索、云资源服务、主题和公共会员模板。[接入指南](docs/integration.md)说明页面交接与旧业务保留。运行 [界面校验](tools/verify-console.js) 及[回归](docs/acceptance.md)。客户端协议升级为 client.v2，必须同时完成管理服务接线和客户端提审。原账本不迁移。[恢复](docs/upgrade.md)时用旧应用配套提交及依赖锁，避免单独降级。
+
 # 1.6.0 开发分支
 
 新增[负责人退款](docs/decisions/2026-12-21-owner-refunds.md)。普通微信虚拟支付支持按单笔付款全退或部分退。受理后等待查证，超时只查原申请，原有微信后台退款仍可同步。共用界面需更新客户端并提审，服务侧涉及 Admin、Order、Payment，无需迁库。

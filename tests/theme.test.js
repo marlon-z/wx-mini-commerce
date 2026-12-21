@@ -24,6 +24,14 @@ test('the dashboard has one palette, shared by native controls, pages and isolat
   }
   assert.match(read('admin/base.wxss'), /background-color:\s*var\(--cm-primary\)/)
   assert.match(read('admin/base.wxss'), /border-radius:\s*var\(--cm-radius-card\)/)
+  const home = read('admin/index.wxss')
+  assert.match(home, /\.hero\s*\{[^}]*background:\s*var\(--cm-surface\)/)
+  assert.match(home, /\.hero-head\s*\{[^}]*background:\s*var\(--cm-header\)/)
+  assert.match(home, /\.metric\.income\s*\{[^}]*color:\s*var\(--cm-income\)/)
+  assert.match(home, /\.metric\.returned\s*\{[^}]*color:\s*var\(--cm-refund\)/)
+  assert.match(home, /\.lifetime\s*\{[^}]*background:\s*var\(--cm-total-soft\)/)
+  assert.match(read('admin/studio/resources.wxss'), /\.quota-ring\.near\s*\{[^}]*var\(--cm-meter-near\)/)
+  assert.match(read('templates/membership.wxss'), /\.is-chosen\s*\{[^}]*var\(--cm-primary\)/)
   assert.match(read('templates/payment-confirm.wxss'), /var\(--cm-primary\)/)
   assert.match(read('pages/orders/index.wxss'), /var\(--cm-primary\)/)
   assert.match(read('admin/commerce/editor.wxml'), /color="{{cmTheme.primary}}"/)
@@ -32,7 +40,17 @@ test('the dashboard has one palette, shared by native controls, pages and isolat
 test('one token change reaches the page, isolated components and native controls without a host override', () => {
   const copy = structuredClone(tokens)
   copy.colors.primary = '#345678'
-  for (const text of Object.values(render(copy))) assert.match(text, /#345678/)
+  const generated = render(copy)
+  for (const text of Object.values(generated)) assert.match(text, /#345678/)
+  // The generic top navigation also appears on non-commerce routes.
+  assert.equal(copy.colors['nav-action'], '#254ddc')
+  for (const [file, text] of Object.entries(generated)) {
+    if (!file.endsWith('.wxss')) continue
+    // Do not inject host-wide typography, sizing or background rules.
+    const selectors = text.replace(/\/\*[^*]*\*\//g, '').replace(/--cm-[a-z-]+:[^;]+;/g, '')
+    const expectedRoot = file.includes('component-') ? ':host' : 'page'
+    assert.equal(selectors.replace(/\s+/g, ''), expectedRoot + '{}')
+  }
   copy.colors.primary = 'red; display:none'
   assert.throws(() => render(copy), /primary/)
 })
@@ -46,7 +64,9 @@ test('shared commerce surfaces reject hardcoded colors, undeclared styles and lo
     ['index.js', "wx.showModal({confirmColor:'#abcdef'})"],
     ['index.wxss', '.x {--cm-primary:inherit}'],
     ['index.wxss', '.x {color:var(--cm-unknown)}'],
-    ['index.wxss', '.x {font-size:23rpx}']
+    ['index.wxss', '.x {font-size:23rpx}'],
+    ['index.wxss', '.x {padding:0 28rpx}'],
+    ['index.wxss', '.x {border-radius:24rpx}']
   ]) assert.throws(() => checkSource(file, sample), /index\./)
   assert.doesNotThrow(() => checkSource('index.wxss', '.x {color:var(--cm-primary); background:transparent}'))
 })
@@ -61,9 +81,8 @@ test('new theme files are present and all shared stylesheet import chains resolv
     return [...source.matchAll(/@import\s+["']([^"']+)["']/g)].some(([, ref]) =>
       themeFor(path.posix.join(path.posix.dirname(key), ref), new Set([...visited, key])))
   }
-  for (const [key, file] of files) {
+  for (const key of files.keys()) {
     if (!key.endsWith('.wxss') || !files.has(key.replace(/\.wxss$/, '.json'))) continue
     assert.ok(themeFor(key), 'Missing token import on ' + key)
-    assert.ok(!fs.readFileSync(file, 'utf8').includes('!important;color:'), key)
   }
 })

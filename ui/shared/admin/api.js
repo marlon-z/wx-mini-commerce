@@ -11,7 +11,9 @@ function recentUsage() {
   if(!usage || !can('ops.health'))return null
   const elapsed=Date.now()-usage.received
   const {asOf,resources}=usage.data
-  if(elapsed<0 || asOf+elapsed-resources.fetchedAt>=900000)return null
+  const day=value=>Math.floor((value+28800000)/86400000)
+  if(elapsed<0 || asOf+elapsed-resources.fetchedAt>=900000 ||
+      day(asOf+elapsed)!==day(resources.fetchedAt))return null
   return {asOf:asOf+elapsed,resources}
 }
 function markers(){

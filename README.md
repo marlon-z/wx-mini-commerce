@@ -2,9 +2,17 @@
 
 在微信小程序里接入**虚拟支付、订单、会员权益和管理后台**。多个小程序共用一套交易代码，各自使用自己的 AppID、云环境、数据库和支付凭据，独立决定何时升级。
 
-**当前分支** `codex/6.0-pure` · **开发版本** `1.6.0` · [更新记录](CHANGELOG.md) · [AI 工作指南](SKILL.md)
+**当前分支** `codex/commerce-2.0` · **开发版本** `2.0.0` · [更新记录](CHANGELOG.md) · [AI 工作指南](SKILL.md)
 
 [让 AI 接入](#让-ai-接入) · [先看效果](#先看效果) · [功能清单](#功能清单) · [接入与验收](#接入与验收) · [扩展与升级](#扩展与升级) · [开发文档](#开发文档)
+
+## 2.0 标准工作台
+
+新应用和存量应用从同一处装配管理后台。统一界面、搜索、收支、会员统计、云资源及快捷入口。活动、计费和专属内容由各自项目提供。
+
+[界面参考图](docs/screens/README.md) · [工作台功能标准](docs/admin-standard.md) · [配色及组件](docs/ui-standard.md) · [存量项目接入](docs/integration.md) · [验收表](docs/acceptance.md) · [升级与恢复](docs/upgrade.md)
+
+从 1.x 升级时要交接工作台文件、注册新的管理接口及路由，原有交易数据沿用。这个分支供接入验证，尚未发布稳定版。
 
 ## 让 AI 接入
 
@@ -41,7 +49,7 @@
 用 Node.js 22 和微信开发者工具即可本地预览。已有本库源码时，进入仓库根目录直接执行最后一行。输出目录必须尚未创建。
 
 ```sh
-git clone --branch codex/6.0-pure --single-branch https://github.com/marlon-z/wx-mini-commerce.git
+git clone --branch codex/commerce-2.0 --single-branch https://github.com/marlon-z/wx-mini-commerce.git
 cd wx-mini-commerce
 node tools/assemble.js ../commerce-preview
 ```
@@ -49,7 +57,7 @@ node tools/assemble.js ../commerce-preview
 在微信开发者工具中导入生成的 **`commerce-preview/` 根目录**，选择包含 `project.config.json` 的那一层。
 
 - **看界面**　打开会员中心、我的订单和管理工作台。游客预览只读，商品和订单为空，不连接正式云环境。
-- **找 AI 指令**　「管理工作台 → 更多 → 版本记录 → 接入 AI 开发工具」提供随客户端版本打包的指令。要直接部署联调，使用[本页的完整接入指令](#让-ai-接入)。
+- **找 AI 指令**　「管理工作台 → 更多 → 版本记录 → 接入 AI 开发工具」提供随客户端版本打包的指令。「首次接入」与本页指令相同。
 - **看交易流程**　在商业库根目录运行下面的示例。结果显示在终端，预览页面仍为空。两个示例都使用模拟支付。
 
 | 命令 | 预期结果 |
@@ -63,6 +71,9 @@ node tools/assemble.js ../commerce-preview
 
 | 模块 | 商业系统提供 | 小程序自己决定 |
 | --- | --- | --- |
+| [标准工作台](docs/admin-standard.md) | 综合搜索、日期、统计、金额隐私与可调整快捷入口 | 可选业务栏目 |
+| [云资源](docs/admin-standard.md#数据约定) | 套餐总量、用量、剩余、分布和查询时间 | 本应用环境及读取授权 |
+| [设计系统](docs/ui-standard.md) | 主题、组件、公共会员模板和管理页面 | 业务首页与权益内容 |
 | [订单](modules/order/README.md) | 创建、续付、关闭、换购、历史查询、支付中断恢复 | 购买入口、商品展示、业务文案 |
 | [支付与发货](modules/payment/README.md) | 微信虚拟支付、付款核验、发货、通知去重、自动对账 | 微信道具、渠道开关、支付配置 |
 | [退款与售后](docs/decisions/2026-12-21-owner-refunds.md) | 负责人退款、部分与全额退款、进度查询、退款入账及权益核对 | 适用渠道、部分退款后的权益规则 |
@@ -83,8 +94,10 @@ node tools/assemble.js ../commerce-preview
 | 场景 | 接入方式 |
 | --- | --- |
 | 全新小程序 | 用 [assemble.js](tools/assemble.js) 在新目录生成工程。默认提供 `commerce` 云函数入口。把项目配置、接入脚本和扩展放在自己的仓库，确保能从源码重新构建。 |
-| 已有小程序 | 按[页面接入约定](ui/README.md)使用 [client-files.js](tools/client-files.js) 的 `collect()`、`materialize`、`validate` 装配公共页面与 SDK。保留原来的页面注册、导航和业务入口，已有分服务架构可继续使用。 |
+| 已有小程序 | 按[页面接入约定](ui/README.md)使用 [client-files.js](tools/client-files.js) 的 `collect()`、`materialize`、`validate` 装配公共页面与 SDK。合并标准路由，交接旧工作台，保留业务首页和专属扩展。已有分服务架构可继续使用。 |
 | 替换原有商业系统 | 先保留可恢复的代码、配置和原服务，按下方步骤核对历史交易。新旧系统交接前，现有用户仍能正常购买、续费和办理售后。 |
+
+在商业库执行 `node tools/verify-console.js 小程序代码目录`。本地装配通过后，再使用[验收表](docs/acceptance.md)检查实际服务、权限和资源样本。
 
 ### 旧系统替换验收
 

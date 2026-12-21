@@ -34,7 +34,7 @@ function resourceAction() {
     let resources=null
     try { if(ctx.resources)resources=await ctx.resources(ctx.now) || null }
     catch { /* An unavailable source is distinct from a measured zero. */ }
-    return {asOf:ctx.now,resources}
+    return {asOf:ctx.now,resources,...(!ctx.resources?{unconfigured:true}:{})}
   }}
 }
 

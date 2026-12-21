@@ -21,7 +21,7 @@ function read(service,{action,payload={}}){
   const data={
     'studio.overview':{asOf,from:payload.from||today,to:payload.to||today+86400000,failed:[],
       money:{gross:0,net:0,refunds:0,payers:0},members:{active:0,newMembers:0,expiring:0}},
-    'ops.health':{asOf,resources:null},
+    'ops.health':{asOf,resources:null,unconfigured:true},
     'finance.report':finance,'finance.lifetime':finance,'members.detail':{missing:true},
     'staff.list':{...empty,principal:'离线预览'},
     'studio.version':{asOf,functions:[],services:[]}

@@ -56,4 +56,31 @@ if(require.main===module) {
   console.log(JSON.stringify(report,null,2))
   if(report.failures.length) process.exitCode=1
 }
-module.exports={audit,verify}
+// The host supplies its authenticated admin adapter. This helper cannot select a tenant,
+// invoke a write action or infer that the responses came from a live deployment.
+async function probe(invoke) {
+  const reply=await invoke('profile')
+  const profile=reply?.profile
+  if(!reply?.ok || profile?.role!=='owner' || !Array.isArray(profile.permissions)) {
+    throw Error('请使用本应用负责人账号核验完整权限')
+  }
+  const missing=contract.requiredActions.filter(name=>!profile.permissions.includes(name))
+  async function read(name) {
+    if(missing.includes(name))return null
+    const response=await invoke(name)
+    if(!response?.ok || response.profile?.role!=='owner' ||
+       response.profile.actorId!==profile.actorId)return null
+    return response.data
+  }
+  const [summary,health]=await Promise.all([read('studio.overview'),read('ops.health')])
+  const overview=summary && Number.isFinite(summary.asOf) && summary.money &&
+    !summary.failed?.length && !summary.partial ? '可读取' : '未取得完整汇总'
+  const sample=health?.resources
+  const hasMetric=sample && ['calls','databaseMB','storageMB','reads','writes','used'].some(
+    field=>Number.isFinite(sample[field]) && sample[field]>=0)
+  const resources=hasMetric && Number.isFinite(health.asOf) && Number.isFinite(sample.fetchedAt) &&
+    sample.fetchedAt>0 && sample.fetchedAt<=health.asOf && health.asOf-sample.fetchedAt<900000
+    ? '可读取':'未取得有效样本'
+  return {missing,overview,resources}
+}
+module.exports={audit,verify,probe}

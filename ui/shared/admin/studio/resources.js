@@ -8,6 +8,6 @@ Page(screen({
   beforeReveal(){ return {resources:null} },
   async load(commit,forced) {
     const sample=(!forced&&api.recentUsage())||await api.call('ops.health')
-    commit({resources:viewResources(sample.resources,sample.asOf)})
+    commit({resources:viewResources(sample.resources,sample.asOf,sample.unconfigured)})
   }
 }))

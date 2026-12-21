@@ -88,7 +88,7 @@ Page(screen({
       const value=r.resources||null
       const at=Number(r.asOf)||now
       this.retryUsageAt=value?0:Date.now()+60000
-      commit({resources:viewResources(value,at)})
+      commit({resources:viewResources(value,at,r.unconfigured)})
     }).catch(e=>{
       if(this.identity!==identity)return
       if(['DENIED','FORBIDDEN','DISABLED','STALE_SESSION'].includes(e.code)) {

@@ -29,6 +29,7 @@ function inventory(directory=root) {
       else {
         assert.ok(/\.(?:js|json|md)$/.test(file)||file==='.gitignore'||
           /^ui\/(?:shared|standalone)\/[a-zA-Z0-9_./-]+\.(?:wxml|wxss|wxs|png|jpg|svg)$/.test(rel)||
+          /^docs\/screens\/[a-z][a-z-]*\.png$/.test(rel)||
           /^tools\/ci\/[a-z0-9_-]+\.ya?ml$/.test(rel),'Unexpected release file '+rel)
         files[rel]=sha(fs.readFileSync(target))
       }

@@ -6,7 +6,7 @@ function units(n) {
   if(!known(n))return '—'
   return n>=1024 ? format(n/1024)+' GB' : format(n)+' MB'
 }
-function viewResources(data,clock) {
+function viewResources(data,clock,unconfigured=false) {
   const info=data||{}
   const {used,limit,from,to,fetchedAt}=info
   const ratio=known(used)&&known(limit)&&limit>0 ? used/limit : null
@@ -36,7 +36,7 @@ function viewResources(data,clock) {
     tone:!known(ratio)?'empty':ratio>=.9?'near':ratio>=.75?'watch':'normal',
     used:format(used),limit:format(limit),left:known(ratio)?format(Math.max(limit-used,0)):'—',
     counters,bars,showCosts:bars.length>0,readAt:age==null?'':stamp(fetchedAt),
-    notice:!ready?'暂未获取云端用量，请在云开发控制台查看「套餐用量」。':
+    notice:!ready?(unconfigured?'尚未配置云资源监控。':'暂未获取云端用量，请在云开发控制台查看「套餐用量」。'):
       stale?'上次同步的数据，仅供参考。':'腾讯云统计有延迟。未返回的数据以横线表示。'}
 }
 module.exports={viewResources}

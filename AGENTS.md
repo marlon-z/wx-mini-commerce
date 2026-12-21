@@ -1,10 +1,16 @@
 # 通用商业系统工程规范
 
-规范版本 `1.1.0` · 2026-12-19 定稿 · 适用人和 AI 开发者
+规范版本 `2.0.0` · 适用人和 AI 开发者
 
 本库为通用模块唯一维护源。先读 [接入说明](README.md)、[契约](contracts/README.md) 和 [模板与示例](docs/templates.md)。修改前后运行 `node --test tests/*.test.js` 和 `node examples/buyout`，检查实际使用方。规范版本独立于客户端、服务、模块和接口版本。规范定稿不代表商业产品已发布。
 
 AI 接手先读 [SKILL.md](SKILL.md)。[ui/shared](ui/README.md) 属于共用源码，[ui/standalone](ui/README.md) 仅供空项目装配。应用自行维护菜单注册、页面插槽、业务策略及部署配置。更新工具只在明确启用后使用，工作流模板不应携带任何项目凭据。
+
+## 2.0 标准界面归属
+
+从 [接入步骤](docs/integration.md)、[标准后台](docs/admin-standard.md)、[主题](docs/ui-standard.md) 和 [机器清单](contracts/console.json) 开始。工作台、资源、综合搜索、订单、支付确认及会员公共模板由本库装配。不能在接入方重写简版、硬编码替代色或把资源查询归为可选业务。角色权限与已注册扩展控制差异。未接入、无授权和无使用量分别记录。升级时保持交易事实、既有身份和扩展源码。
+
+在商业库修改 ui/theme/tokens.json 后运行 `node ui/theme --write`。更改「首次接入」指令时以 ui/shared/admin/studio/install-text.js 为源，执行 `node tools/sync-guide.js`。运行 `node tools/verify-console.js 小程序代码目录` 及[完整验收](docs/acceptance.md)。截图只允许脱敏样例，禁止把测试夹具接到业务环境。
 
 ## 01　接手任务
 

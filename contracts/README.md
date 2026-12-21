@@ -24,3 +24,7 @@
 - `orders.detail` 的 trades 增加 canSubmitRefund、refundState、refundHint、refundTaskAmount 和可选 refundTaskId。以服务端逐笔授权和 maxRefund 为准。
 - `orders.submitRefund` 请求示例为 `{orderId,tradeId,version,amount:400,refundReason:'3',reason:'用户申请'}`，金额单位为分。只能以原请求 ID 重试同一载荷。返回 `{queued:true,id}` 表示记录了申请。旧 `orders.refund` 仍只登记。
 - `checkPaymentTask` 仅传 taskId。返回 status 和 outcome。queued、processing、uncertain 均未确认成功。failed 需先核对再新申请。completed 搭配 partial 或 refunded 表示本次所选交易的部分或全部退款。详见[退款决策](../docs/decisions/2026-12-21-owner-refunds.md)。
+
+## 2.0 标准后台
+
+[client.v2 清单](console.json)列出基础路由、负责人只读核验所需动作和会员模板。服务端在原 admin.v1 上提供 studio.overview、studio.search 和 ops.health。客户端权限根据原有角色和服务端可用动作获取。无扩展时不依赖运营模块。工作台读取失败区域必须显式标出。资源无有效样本返回空，未配置时可附 unconfigured。CloudBase 适配器只从目标环境采集聚合数据。详见[业务边界](../docs/extensions.md)与[验收规则](../docs/acceptance.md)。
