@@ -6,13 +6,13 @@
 
 ```sh
 git submodule add https://github.com/marlon-z/wx-mini-commerce.git packages/commerce/kit
-git -C packages/commerce/kit switch --detach v2.0.1
+git -C packages/commerce/kit switch --detach v2.0.2
 git add packages/commerce/kit
 git -C packages/commerce/kit rev-parse HEAD
 node packages/commerce/kit/tools/release.js digest
 ```
 
-上述示例适用于首次接入。对照 [v2.0.1 发行记录](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.1)，核实提交及源码摘要后再装配。已有子模块的项目复用原目录。记录提交、版本、协议、摘要和开发渠道，固定实际构建版本。不要仅修改版本号。仅想查看纯净工程时，进入商业库执行 `node tools/assemble.js ../commerce-preview`，目标应为新目录。游客工程只用于本地验收。
+上述示例适用于首次接入。对照 [v2.0.2 发行记录](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.2)，核实提交及源码摘要后再装配。已有子模块的项目复用原目录。记录提交、版本、协议、摘要和开发渠道，固定实际构建版本。不要仅修改版本号。仅想查看纯净工程时，进入商业库执行 `node tools/assemble.js ../commerce-preview`，目标应为新目录。游客工程只用于本地验收。
 
 ## 2. 交接页面与主题
 
@@ -27,9 +27,10 @@ node packages/commerce/kit/tools/release.js digest
 
 - 单函数项目参照 [CloudBase 入口](../adapters/cloudbase/function.js)。自组装 createCommerce 的宿主将 `reader(target.envId)` 作为 resources 传入，复用服务实例及缓存。仅在服务端添加 [server-package.js](../tools/server-package.js) 所列 SDK。保留既有入口、调用身份及旧交易兼容层。
 - 分服务项目从 [admin](../modules/admin/README.md) 复用 workspaceSource、workspaceActions 和 resourceAction。分别注册 studio.overview、studio.search、ops.health。传入原有交易及会员服务，避免重新计算收支和鉴权。操作按角色投影。
+- 按[版本检查与远程升级](remote-update.md)接入 `studio.version`。分服务项目需注册 `updateActions(access, services)`，向管理入口提供实际构建的 `commerce.version` 和 `commerce.sha256`。未启用工作流时，使用私有库的项目在该服务的环境变量中配置 `COMMERCE_RELEASE_TOKEN`，只授予商业库内容读取权限。
 - 环境、权限、集合、商品、回调、对账触发器逐项核对。保持每类通知单入口、唯一对账任务。服务端更新和客户端提审按本次授权分别执行。不得用另一个项目的凭据或数据进行初始化。
 - 沿用原有权益与历史订单。原业务号、支付尝试号和平台交易号均应可按现有规范查回。新旧协议混合时回归旧单售后、迟付、续费、退款、重复通知和原有账单。
 
 ## 4. 验收
 
-运行 [验收清单](acceptance.md)。独立报告离线验证、目标环境、真机与发布结果。接入人不需要知道其他项目名称或历史对话。
+运行 [验收清单](acceptance.md)。用负责人账号实际点击「版本记录 → 检查更新」，对照内置版本、最新正式版及云端部署记录。单独记录检查结果和远程工作流启用情况。独立报告离线验证、目标环境、真机与发布结果。接入人不需要知道其他项目名称或历史对话。

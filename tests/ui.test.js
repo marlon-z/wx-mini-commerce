@@ -400,3 +400,108 @@ test('workbench shows the installed kit, tracks shortcut drafts and cancels with
   assert.equal(requests(),0)
   page.onUnload()
 })
+
+function versionScreen(t,version) {
+  const calls=[]
+  const profile={actorId:'local-owner',role:'owner',dev:false,permissions:['studio.version','studio.update','studio.check']}
+  const {load}=preview(t,{live:true,wx:{
+    stopPullDownRefresh(){},
+    cloud:{init(){},async callFunction({data:{action,payload}}){
+      calls.push({action,payload})
+      const data=action==='studio.version'?await version(payload):{}
+      return {result:{ok:true,profile,data}}
+    }}
+  }})
+  return {page:load('admin/studio/version'),calls,profile}
+}
+
+test('only an explicit version button reads the release catalog and never requests a deployment',async t=>{
+  const now=Date.now()
+  let result={state:'current',target:'1.0.0',checkedAt:now}
+  const {page,calls,profile}=versionScreen(t,payload=>({
+    update:{level:'unknown',reasons:['请先同步商业系统版本记录']},
+    catalog:{current:payload.kitVersion,server:'1.0.0',...(payload.checkRelease?result:{state:'idle'})}
+  }))
+  profile.permissions=['studio.version']
+  await page.onShow()
+  await page.onPullDownRefresh()
+  assert.equal(page.data.catalog.current,'1.0.0')
+  assert.equal(page.data.catalog.state,'idle')
+  assert.equal(page.data.showPlan,false)
+  assert.ok(calls.every(c=>!Object.hasOwn(c.payload,'checkRelease')))
+  await Promise.all([page.checkUpdate(),page.checkUpdate()])
+  assert.equal(calls.filter(c=>c.payload.checkRelease).length,1)
+  assert.deepEqual(calls.at(-1),{action:'studio.version',payload:{kitVersion:'1.0.0',envVersion:'develop',checkRelease:true}})
+  assert.equal(page.data.catalog.title,'已是最新版本')
+  assert.ok(page.data.catalog.checked)
+  result={state:'available',target:'1.1.0',checkedAt:now,cloud:true,client:false,review:false}
+  await page.checkUpdate()
+  assert.equal(page.data.catalog.target,'1.1.0')
+  assert.deepEqual(page.data.catalog.impact.map(row=>row.value),['需要','无需','无需'])
+  await page.requestUpdate({currentTarget:{dataset:{mode:'full'}}})
+  assert.ok(calls.every(c=>['studio.version','profile'].includes(c.action)))
+  result={state:'current',target:'1.1.0',server:'1.1.0',checkedAt:now}
+  await page.checkUpdate()
+  assert.equal(page.data.catalog.title,'无需更新')
+  result={state:'available',target:'1.0.0',server:'0.9.0',cloud:true,client:false,review:false,checkedAt:now}
+  await page.checkUpdate()
+  assert.equal(page.data.catalog.title,'云端待更新')
+  result={state:'current',current:'1.2.0',target:'1.2.0',checkedAt:now}
+  await page.checkUpdate()
+  assert.equal(page.data.catalog.state,'unverified')
+  result={state:'error',reason:'请检查商业库只读权限'}
+  await page.checkUpdate()
+  assert.equal(page.data.catalog.reason,result.reason)
+  assert.equal(page.data.catalog.target,'')
+  const count=calls.length
+  page.onHide()
+  await page.checkUpdate()
+  assert.equal(calls.length,count)
+})
+
+test('old management services cannot confirm the latest release, and late results stay hidden',async t=>{
+  let reply=()=>({update:{level:'unknown',reasons:['请先同步商业系统版本记录']}})
+  const {page,calls,profile}=versionScreen(t,()=>reply())
+  await page.onShow()
+  assert.equal(page.data.catalog.current,'1.0.0')
+  await page.checkUpdate()
+  assert.match(page.data.catalog.reason,/请先更新管理云函数/)
+  assert.equal(page.data.showPlan,false)
+  let finish
+  reply=()=>new Promise(resolve=>{finish=resolve})
+  const checking=page.checkUpdate()
+  page.onHide()
+  finish({catalog:{state:'current',current:'1.0.0',target:'1.0.0',checkedAt:Date.now()}})
+  await checking
+  assert.equal(page.data.catalog,null)
+  profile.permissions=[]
+  await page.onShow()
+  assert.equal(page.data.locked,true)
+  const count=calls.length
+  await page.checkUpdate()
+  assert.equal(calls.length,count)
+})
+
+test('manual release plans and existing CI checks keep their separate actions',async t=>{
+  const plan={level:'review',current:'1.0.0',target:'1.1.0',checkedAt:Date.now(),planId:'a'.repeat(64),canRequest:true}
+  const {page,calls}=versionScreen(t,()=>({update:plan,catalog:{state:'idle',current:'1.0.0'}}))
+  await page.onShow()
+  await page.checkUpdate()
+  assert.equal(page.data.showPlan,true)
+  assert.equal(page.data.update.full,true)
+  assert.equal(page.planId,plan.planId)
+  plan.task={state:'queued',mode:'full',at:Date.now()}
+  plan.canCancel=true
+  await page.retry()
+  assert.equal(page.data.update.cancel,true)
+  await page.checkUpdate()
+  assert.equal(calls.at(-1).payload.checkRelease,undefined)
+  delete plan.task
+  plan.remote=true
+  await page.retry()
+  assert.equal(page.data.catalog,null)
+  assert.equal(page.data.showPlan,true)
+  await page.checkUpdate()
+  assert.deepEqual(calls.slice(-3).map(c=>c.action),['profile','studio.check','studio.version'])
+  assert.equal(calls.at(-1).payload.checkRelease,undefined)
+})

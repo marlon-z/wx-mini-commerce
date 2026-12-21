@@ -2,6 +2,8 @@
 
 const { assessUpdate } = require('./update-policy')
 const {dispatcher}=require('./commerce-dispatch')
+const {createReleaseCheck}=require('./release-check')
+const checkRelease=createReleaseCheck()
 const {randomBytes}=require('node:crypto')
 const CHECK_WINDOW=30*60*1000
 
@@ -16,7 +18,7 @@ const states = ['queued','running','ready','deployed','failed','cancelled']
 const retryable = ['failed','cancelled']
 const invalidPlan = ctx => ctx.fail('STALE','升级计划已变化，请重新检查')
 
-function updateActions(access,services,remote=dispatcher) {
+function updateActions(access,services,remote=dispatcher,catalog=checkRelease) {
   const {guard,clean,inScope,validId,DAY}=access
   function authorized(ctx) {
     guard(ctx)
@@ -125,6 +127,13 @@ function updateActions(access,services,remote=dispatcher) {
 
   async function versions(ctx,p={}) {
     guard(ctx)
+    if(Object.hasOwn(p,'checkRelease')){
+      authorized(ctx)
+      if(typeof p.checkRelease!=='boolean'||!version(p.kitVersion)||
+         Object.keys(p).some(key=>!['kitVersion','envVersion','checkRelease'].includes(key))){
+        ctx.fail('BAD_REQUEST','请重新检查版本')
+      }
+    }
     const [prior,row]=await Promise.all([
       access.actions['studio.version'].run(ctx,p),
       ctx.commerce ? ctx.read('configs',document) : null
@@ -151,6 +160,11 @@ function updateActions(access,services,remote=dispatcher) {
         update.canRequest=false
         update.planId=''
       }
+    }
+    // Reading official releases is independent of the deployment workflow.
+    // Keep the legacy update response and every pending task intact.
+    if(!update.remote && version(p.kitVersion) && version(ctx.commerce.version) && digest(ctx.commerce.sha256)){
+      return {...prior,update,catalog:await catalog(ctx,p.kitVersion,p.checkRelease===true)}
     }
     return {...prior,update}
   }

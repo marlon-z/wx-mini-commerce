@@ -28,3 +28,19 @@
 ## 2.0 标准后台
 
 [client.v2 清单](console.json)列出基础路由、负责人只读核验所需动作和会员模板。服务端在原 admin.v1 上提供 studio.overview、studio.search 和 ops.health。客户端权限根据原有角色和服务端可用动作获取。无扩展时不依赖运营模块。工作台读取失败区域必须显式标出。资源无有效样本返回空，未配置时可附 unconfigured。CloudBase 适配器只从目标环境采集聚合数据。详见[业务边界](../docs/extensions.md)与[验收规则](../docs/acceptance.md)。
+
+## 2.0.2 检查更新
+
+负责人沿用 `admin.v1` 的 `studio.version`。示例请求为 `{"kitVersion":"2.0.2","envVersion":"develop","checkRelease":true}`。新标志可选，未提供时不访问 GitHub。禁止客户端传入仓库、目标版本、令牌或地址。读取可在管理写开关关闭时使用。
+
+未启用远程工作流且管理函数带有版本和摘要时，返回可选的 `catalog`。示例为 `{"state":"current","current":"2.0.2","server":"2.0.2","target":"2.0.2","checkedAt":1797878400000}`。时间为本次核对成功时的 UTC 毫秒。内置版本、服务端商业模块版本和最新正式版分别为 `current`、`server`、`target`。
+
+| state | 展示方式 |
+| --- | --- |
+| idle | 尚未检查，展示内置版本 |
+| current | 已是最新或各端无需更新 |
+| available | 按 `cloud`、`client`、`review` 提示更新与提审范围 |
+| unverified | 来源或兼容性待核实，查看 `reason` |
+| error | 本次未能取得有效结果，查看 `reason` |
+
+`catalog` 不包含任务、授权或升级编号。旧服务没有该字段时，客户端提示更新管理服务。已有的 `update` 升级计划、`studio.check` 工作流及 `studio.update` 权限保持原样。详见[接入与验收](../docs/remote-update.md)。

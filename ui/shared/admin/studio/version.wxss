@@ -21,7 +21,7 @@ button.adm-btn.ai-copy { width:100%; margin-top:var(--cm-space-lg); }
 .update-head { margin:-12rpx 0 var(--cm-space-sm); }
 .update-banner { padding:var(--cm-space-section) var(--cm-space-xl); border-radius:var(--cm-radius-segment); color:var(--cm-secondary); background:var(--cm-surface-soft); }
 .update-banner.current,.update-banner.direct { color:var(--cm-success); background:var(--cm-success-soft); }
-.update-banner.review { color:var(--cm-warning); background:var(--cm-warning-soft); }
+.update-banner.review,.update-banner.available { color:var(--cm-warning); background:var(--cm-warning-soft); }
 .update-banner.blocked { color:var(--cm-danger); background:var(--cm-danger-soft); }
 .update-verdict { display:flex; align-items:center; gap:var(--cm-space-label); font-weight:650; font-size:var(--cm-font-value); }
 .update-dot { width:14rpx; height:14rpx; flex:none; border-radius:50%; background:currentColor; }

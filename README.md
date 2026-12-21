@@ -2,7 +2,7 @@
 
 在微信小程序里接入**虚拟支付、订单、会员权益和管理后台**。多个小程序共用一套交易代码，各自使用自己的 AppID、云环境、数据库和支付凭据，独立决定何时升级。
 
-**正式版** [v2.0.1](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.1) · [源码](https://github.com/marlon-z/wx-mini-commerce/tree/v2.0.1) · [更新记录](CHANGELOG.md) · [AI 工作指南](SKILL.md)
+**正式版** [v2.0.2](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.2) · [源码](https://github.com/marlon-z/wx-mini-commerce/tree/v2.0.2) · [更新记录](CHANGELOG.md) · [AI 工作指南](SKILL.md)
 
 [让 AI 接入](#让-ai-接入) · [先看效果](#先看效果) · [功能清单](#功能清单) · [接入与验收](#接入与验收) · [扩展与升级](#扩展与升级) · [开发文档](#开发文档)
 
@@ -33,7 +33,7 @@
 
 [界面参考图](docs/screens/README.md) · [工作台功能标准](docs/admin-standard.md) · [配色及组件](docs/ui-standard.md) · [存量项目接入](docs/integration.md) · [验收表](docs/acceptance.md) · [升级与恢复](docs/upgrade.md)
 
-从 1.x 升级时要交接工作台文件、注册新的管理接口及路由，原有交易数据沿用。首次接入请使用正式发行的标签和校验清单。已接入 2.0.0 的项目可按[升级说明](docs/upgrade.md)更新客户端，无需迁库或重新部署云函数。
+从 1.x 升级时要交接工作台文件、注册新的管理接口及路由，原有交易数据沿用。首次接入请使用正式发行的标签和校验清单。从 2.0.0 或 2.0.1 [升级到 2.0.2](docs/upgrade.md)时，先部署提供 `studio.version` 的新版管理服务，再验收客户端并提审。无需迁库。
 
 ## 先看效果
 
@@ -42,7 +42,7 @@
 用 Node.js 22 和微信开发者工具即可本地预览。已有本库源码时，进入仓库根目录直接执行最后一行。输出目录必须尚未创建。
 
 ```sh
-git clone --branch v2.0.1 --single-branch https://github.com/marlon-z/wx-mini-commerce.git
+git clone --branch v2.0.2 --single-branch https://github.com/marlon-z/wx-mini-commerce.git
 cd wx-mini-commerce
 node tools/assemble.js ../commerce-preview
 ```
@@ -74,7 +74,7 @@ node tools/assemble.js ../commerce-preview
 | [交易管理](modules/admin/README.md) | 订单搜索与筛选、逐笔核验、商品管理、用户查询、权益调整 | 商品清单、上下架安排、授权范围 |
 | [财务管理](modules/admin/README.md#历史收支时间核对) | 收款、退款、净额、累计收支、账单核对 | 核对周期、专属报表 |
 | [后台权限](modules/admin/README.md) | 负责人、人员授权与撤销、操作日志 | 具体人员及其角色 |
-| [版本与维护](docs/remote-update.md) | 版本记录、升级检查、提审提示、负责人手动升级 | 是否启用远程工作流、部署授权及升级时间 |
+| [版本与维护](docs/remote-update.md) | 版本记录、检查更新、提审提示、负责人手动升级 | 商业库读取权限、可选的远程工作流、部署授权及升级时间 |
 | [AI 开发接入](SKILL.md) | 接手项目、首次接入、扩展功能、检查升级、反馈公共问题 | 项目开发规范、验证命令和扩展位置 |
 | [业务扩展](ui/README.md) | 菜单注册、页面插槽、授权动作和权益接口 | 邀请、签到、赠卡、积分、广告奖励等具体玩法 |
 
@@ -105,6 +105,7 @@ node tools/assemble.js ../commerce-preview
 | 功能 | 接入状态 | 验证结果或原因 | 下一步 |
 | --- | --- | --- | --- |
 | 全额退款 | 已接入 | 管理后台订单详情可发起退款。模拟重复通知只入账一次，真机待验收 | 负责人实测退款并核对权益和净额 |
+| 检查更新 | 已接入 | 负责人核对了当前内置版本和 GitHub 最新正式版 | 在目标环境验证授权失效时的提示 |
 | 手机升级 | 未接入 | 工作流尚未获得部署授权 | 配置权限后验证升级和回退 |
 | 会员续费 | 不适用 | 本项目按单项买断，没有会员期限 | 验证单项授权和撤销 |
 
@@ -117,6 +118,7 @@ node tools/assemble.js ../commerce-preview
 - [ ] **商品与收款**　核对商品编号、价格、权益和渠道。完成商品发布，支付凭据仅配置在服务端。单独填写 AppID 不会开通收款。
 - [ ] **通知与对账**　核对现有绑定和回退路径。每个应用的发货、退款事件各有一个接收入口，自动对账只运行一份。
 - [ ] **交易与售后**　验证退出收银台后继续购买、重复通知、延迟到账、部分退款和全额退款。核对用户权益、管理端收支及另一台设备的订单状态。
+- [ ] **检查更新**　用负责人账号在「管理工作台 → 更多 → 版本记录」点击「检查更新」。分别对照构建信息、GitHub 正式发行和云端部署记录，无法读取时标明原因。
 - [ ] **上线记录**　分别记录本地测试、云函数部署、真机支付退款、微信审核和发布结果。未执行的项目保留待验收状态。
 
 配置文件、权限开关、索引和通知名称见[独立商业服务接入手册](modules/runtime/README.md)。离线示例通过后，仍需由项目负责人在自己的环境中完成授权和真机验收。
@@ -131,7 +133,14 @@ node tools/assemble.js ../commerce-preview
 | 修复多个项目都可能遇到的问题 | 在通用库复现、补测试并修复。发布稳定版后，已接入的项目由负责人选择升级时间。 |
 | 只更新兼容的云端逻辑 | 核对服务差异、旧客户端兼容性、迁移要求和回退路径，按项目独立部署。 |
 | 更新小程序页面、管理分包或客户端 SDK | 重新构建，提交微信审核，通过并发布后用户才能使用新客户端功能。 |
-| 从手机检查和升级 | 按[远程升级说明](docs/remote-update.md)配置项目工作流和受限授权。工作流模板默认不启用，升级由负责人手动发起。 |
+| 从手机检查更新 | 负责人点击「检查更新」即可对比内置版本与最新正式版。未启用远程工作流时，管理服务只读查询 GitHub，私有仓库需[配置读取权限](docs/remote-update.md)。 |
+| 从手机发起升级 | 按[远程升级说明](docs/remote-update.md)配置项目工作流和受限授权。工作流模板默认不启用，升级由负责人手动发起。 |
+
+**如何给 AI 下达升级指令？** 在已接入的小程序目录中复制下面这句话。手机上的版本提示用于了解发布情况，升级前仍需核对本项目的实际差异。
+
+```text
+阅读 https://github.com/marlon-z/wx-mini-commerce 的 SKILL.md 和 docs/upgrade.md，将当前小程序的商业系统升级到最新兼容正式版，测试「检查更新」及原有功能后给我验收。
+```
 
 <details>
 <summary><strong>复制给 AI · 接手一个已接入的项目</strong></summary>

@@ -1,3 +1,10 @@
+# [2.0.2 正式版](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.2)
+
+- 未启用远程工作流时，负责人可在「版本记录」点击「检查更新」，由管理服务只读查询 GitHub 正式发行记录。私有商业库需[配置读取权限](docs/remote-update.md)。
+- 区分当前内置版本和最新正式版，提示是否涉及云端更新和客户端提审。检查不会发起安装或部署。
+
+[从 2.0.0 或 2.0.1 升级](docs/upgrade.md)时先更新提供 `studio.version` 的管理服务，再更新客户端并提审。支付、订单和权益规则保持不变，无需迁库。
+
 # [2.0.1 正式版](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.1)
 
 - 工作台底部显示实际内置的商业系统版本。

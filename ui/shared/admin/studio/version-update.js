@@ -14,6 +14,35 @@ const known=(obj,id)=>typeof id==='string'&&Object.prototype.hasOwnProperty.call
 const version=v=>typeof v==='string' && /^\d+\.\d+\.\d+$/.test(v)?v:''
 const lines=rows=>Array.isArray(rows)?rows.filter(s=>typeof s==='string'&&s.trim()):[]
 const choice=(v,yes='需要',no='无需')=>v===true?yes:v===false?no:'待核实'
+const impact=source=>[
+  {label:'云端更新',value:choice(source.cloud)},
+  {label:'客户端更新',value:choice(source.client)},
+  {label:'微信提审',value:choice(source.review)}
+]
+
+// The release catalog informs the owner. Only a separate verified plan may
+// authorize a deployment. Older servers ignore the optional check flag.
+function presentCatalog(row,kitVersion,requested,offline) {
+  const current=version(kitVersion)
+  const titles={idle:'尚未检查',current:'已是最新版本',available:'有新版本',unverified:'版本待核实',error:'检查未完成'}
+  const source=row || {}
+  const checked=Number.isSafeInteger(source.checkedAt)&&source.checkedAt>0?stamp(source.checkedAt):''
+  const target=version(source.target)
+  let state=known(titles,source.state)?source.state:'unverified'
+  let reason=typeof source.reason==='string'?source.reason:''
+  if(!row) {
+    state=requested?'error':'idle'
+    reason=offline?'离线预览，连接管理服务后可检查更新':requested?'请先更新管理云函数':''
+  } else if((state==='current'||state==='available')&&
+      (!checked||!target||!current||source.current!==current)) {
+    state='unverified'
+    reason='请重新检查版本'
+  }
+  const title=state==='current'&&target!==current?'无需更新':
+    state==='available'&&source.cloud===true&&source.client===false?'云端待更新':titles[state]
+  return {state,title,current,target,checked,reason,
+    server:version(source.server),impact:state==='available'?impact(source):[]}
+}
 
 function taskView(task) {
   if(!task)return null
@@ -53,13 +82,10 @@ function presentUpdate(row,writable) {
       level==='unknown' && source.localBuild===true && current?'本机构建 '+current:titles[level],
     current:source.localBuild===true?'':current,target,checked,notes,reasons,next:checking?'稍后刷新进度，无需重复提交。':next,
     remote:source.remote===true,checking,active:!!active,
+    refreshOnly:!!(checking||active||(task?.state==='ready'&&level==='review')),
     task:taskView(task),full,cloudOnly,cancel,
     hasPlan:level==='blocked'||level==='review'||level==='direct'||notes.length>0,
-    impact:[
-      {label:'云端更新',value:choice(source.cloud)},
-      {label:'客户端更新',value:choice(source.client)},
-      {label:'微信提审',value:choice(source.review)}
-    ],
+    impact:impact(source),
     details:[
       {label:'影响服务',value:services.join('、')||choice(source.cloud,'待核实','无')},
       {label:'兼容旧客户端',value:choice(source.compatible,'是','否')},
@@ -80,4 +106,4 @@ function confirmation(update,mode,dev){
     update.level==='review'?'客户端需提交微信审核，通过后发布。':'无需重新提交微信审核。'
   return [cloud?'仅升级兼容云端？':'确认发起升级？',target+'\n'+notice+'\n确认后交由发布工具执行。','发起升级']
 }
-module.exports={presentUpdate,confirmation}
+module.exports={presentUpdate,presentCatalog,confirmation}

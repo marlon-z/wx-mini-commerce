@@ -52,6 +52,10 @@ const handle = createAdminGateway({
 - `scopes` 将搜索类型映射至含 owner 的角色列表。提供 `lookup(ctx,{q,kind})` 返回一条 `{section,id,title,subtitle}` 或 null。仅当角色能查所有扩展类型才允许合并为 `auto`。未注册的查询不触发应用读库。
 - [权限和报表验证](../../tests/workspace.test.js)及[云资源验证](../../tests/cloud-resources.test.js)均可离线执行。
 
+## 检查正式版
+
+`studio.version` 在没有远程工作流时调用[发行检查](release-check.js)。只接受负责人点击后传入的版本信息与显式检查标志。客户端版本仅供展示和比较。服务端从本次部署的版本与摘要识别云端，通过 [GitHub 适配器](../../adapters/github/releases.js) 只读获取声明，和构建工具共用[正式发行筛选规则](release-record.js)。沿用原网关的读取权限及审计。无新集合和索引，无升级、支付或授权副作用。错误状态和恢复见[远程更新说明](../../docs/remote-update.md)。
+
 ## 升级判断
 
 宿主的构建工具和管理服务使用同一套纯函数。版本取自已验证的锁文件和[发行声明](../../release.json)，不能信任客户端提交的目标版本、服务列表或判断结果。宿主负责校验数据来源及权限、检查文件差异、记录任务、执行部署和回退。本模块不写库，也不下载或执行远端代码。

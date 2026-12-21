@@ -1,9 +1,11 @@
 const {screen,api,go,stamp,confirm,toast,revoked}=require('./page')
-const {presentUpdate,confirmation}=require('./version-update')
+const {presentUpdate,presentCatalog,confirmation}=require('./version-update')
+const {offline}=require('../../utils/cloud-target').target()
 const guide=require('./ai-guide')
 const {serviceVersions}=require('../service-versions')
 const {build,kitVersion}=require('../../utils/commerce-sdk/build-info')
 const {versionLabels:labels,moduleLabels:customModules,configPage}=require('../application')
+const clearUpdate=()=>({update:null,catalog:null,showPlan:false,planOpen:false})
 const modules={
   'runtime.identity':'身份验证','activity.events':'服务记录','account.benefits':'会员权益',
   'member.summary':'会员概览',
@@ -17,13 +19,13 @@ const modules={
 }
 Page(screen({
   title:'版本记录',permission:'studio.version',revalidate:true,
-  data:{items:[],services:[],hasConfig:false,expanded:'',details:[],build,kitVersion,observed:'',publishRequired:false,update:null,planOpen:false,
-    aiChoices:guide.choices,aiOpen:false,aiScene:'',aiText:''},
+  data:{items:[],services:[],hasConfig:false,expanded:'',details:[],build,kitVersion,observed:'',publishRequired:false,
+    ...clearUpdate(),aiChoices:guide.choices,aiOpen:false,aiScene:'',aiText:''},
   resetPrivate() {this.planId=''},
-  beforeReveal() {this.resetPrivate();return {update:null,planOpen:false,aiOpen:false,aiScene:'',aiText:''}},
-  async load(commit,forced,current) {
+  beforeReveal() {this.resetPrivate();return {...clearUpdate(),aiOpen:false,aiScene:'',aiText:''}},
+  async load(commit,forced,current,checkRelease=false) {
     this.resetPrivate()
-    commit({update:null,planOpen:false})
+    commit(clearUpdate())
     let observed='',envVersion=''
     try {
       const info=wx.getAccountInfoSync().miniProgram
@@ -31,7 +33,7 @@ Page(screen({
       if(envVersion==='release')observed=info.version||''
     } catch (_) {}
     const publishRequired=envVersion?envVersion!=='release':!!this.data.dev
-    const r=await api.call('studio.version',{kitVersion,envVersion})
+    const r=await api.call('studio.version',{kitVersion,envVersion,...(checkRelease?{checkRelease:true}:{})})
     if(current && !current())return
     const items=Object.keys(labels).map(id=>{
       const row=(r.functions||[]).find(x=>x.id===id && x.at>0 && x.version)
@@ -39,9 +41,11 @@ Page(screen({
     }).filter(x=>x.version || x.id==='client' || x.id==='rules')
     const services=serviceVersions(r.services).map(x=>({...x,at:x.at?stamp(x.at):''}))
     const update=presentUpdate(r.update,this.data.role==='owner' && api.can('studio.update'))
+    const catalog=update.remote?null:presentCatalog(r.catalog,kitVersion,checkRelease,offline)
+    const showPlan=!!(update.remote||update.full||update.task||['direct','review','blocked'].includes(update.level))
     if(update.full || update.cancel)this.planId=r.update.planId
-    commit({hasConfig:!!configPage&&api.can('ops.config'),observed,publishRequired,items,services,expanded:'',details:[],cutoff:stamp(r.asOf),update,error:''})
-    if(forced && update.level!=='unknown')toast('已核对同步记录')
+    commit({hasConfig:!!configPage&&api.can('ops.config'),observed,publishRequired,items,services,expanded:'',details:[],cutoff:stamp(r.asOf),update,catalog,showPlan,error:''})
+    if(forced && showPlan && update.level!=='unknown')toast('已核对同步记录')
   },
   togglePlan(){
     if(this.data.locked || this.data.busy || this.data.loading || !this.data.update?.hasPlan)return
@@ -72,15 +76,17 @@ Page(screen({
   },
   checkUpdate(){
     const {update,role}=this.data
-    if(!update?.remote||update.checking||update.active||(update.task?.state==='ready'&&update.level==='review'))return this.retry()
-    if(role!=='owner'||!api.can('studio.check'))return
+    if(role!=='owner'||!api.can('studio.version'))return
+    if(update?.refreshOnly)return this.retry()
+    if(!update?.remote)return this.task((commit,current)=>this.load(commit,false,current,true),'loading')
+    if(!api.can('studio.check'))return
     return this.task(async(commit,current)=>{
       const actor=await api.profile()
       if(!current())return
       if(actor.role!=='owner'||!api.can('studio.check')||[actor.actorId,actor.role,actor.dev].join('|')!==this.identity)
         throw revoked('权限已变化，请重新进入后台')
       this.resetPrivate()
-      commit({update:null,planOpen:false})
+      commit(clearUpdate())
       try {await api.write('studio.check',{})}
       catch(e){
         if(!current())return
@@ -107,7 +113,7 @@ Page(screen({
       // The worker, not this action, reports deployment. A lost acknowledgement
       // must be checked against server state before another request is allowed.
       this.resetPrivate()
-      commit({update:null,planOpen:false})
+      commit(clearUpdate())
       try {
         await api.write('studio.update',{planId,mode})
       } catch(e) {

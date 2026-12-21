@@ -7,9 +7,31 @@
     <view wx:if="{{role === 'owner'}}" class="adm-card update-card">
       <view class="adm-row update-head">
         <view class="adm-title">商业系统更新</view>
-        <button class="adm-link" size="mini" bindtap="checkUpdate" disabled="{{busy || loading}}" loading="{{loading}}">{{update.checking || update.active ? '刷新进度' : '检查更新'}}</button>
+        <button class="adm-link" size="mini" bindtap="checkUpdate" disabled="{{busy || loading}}" loading="{{loading}}">{{update.refreshOnly ? '刷新进度' : '检查更新'}}</button>
       </view>
-      <block wx:if="{{update}}">
+      <block wx:if="{{catalog}}">
+        <view class="update-banner {{catalog.state}}">
+          <view class="update-verdict">
+            <view class="update-dot" aria-hidden="true"></view>
+            <text>{{catalog.title}}</text>
+          </view>
+          <view class="update-versions adm-digits">
+            <text>当前版本 {{catalog.current}}</text>
+            <text wx:if="{{catalog.target}}">最新正式版 {{catalog.target}}</text>
+            <text wx:if="{{catalog.server && catalog.server !== catalog.current}}">云端版本 {{catalog.server}}</text>
+          </view>
+          <view wx:if="{{catalog.reason}}" class="update-tip">{{catalog.reason}}</view>
+        </view>
+        <view wx:if="{{catalog.impact.length}}" class="update-impact">
+          <view wx:for="{{catalog.impact}}" wx:key="label" class="update-fact">
+            <view class="adm-meta">{{item.label}}</view>
+            <view class="st-name">{{item.value}}</view>
+          </view>
+        </view>
+        <view wx:if="{{catalog.checked}}" class="adm-meta">检查于 {{catalog.checked}}</view>
+      </block>
+      <block wx:if="{{showPlan}}">
+        <view wx:if="{{catalog}}" class="st-key">升级计划</view>
         <view class="update-banner {{update.level}}">
           <view class="adm-row">
             <view class="update-verdict">
@@ -71,7 +93,7 @@
         </view>
       </block>
       <view wx:elif="{{busy || loading}}" class="adm-meta">正在核实版本与任务进度</view>
-      <view wx:else class="adm-meta">暂无可核实的版本记录</view>
+      <view wx:elif="{{!catalog}}" class="adm-meta">暂无可核实的版本记录</view>
     </view>
     <view class="adm-card st-lines" wx:if="{{role === 'owner' && !locked}}">
       <button class="adm-reset st-line ai-toggle" size="mini" bindtap="toggleGuide" disabled="{{loading || busy}}" aria-expanded="{{aiOpen}}">
