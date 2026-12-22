@@ -1,0 +1,15 @@
+name: Release catalog event
+
+on:
+  release:
+    types: [published, edited, unpublished, deleted, released]
+
+permissions: {}
+
+jobs:
+  signal:
+    if: github.repository == 'marlon-z/wx-mini-commerce'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Release metadata changed. Rebuild from the default branch."
