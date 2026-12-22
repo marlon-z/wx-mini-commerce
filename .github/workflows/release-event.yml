@@ -1,6 +1,10 @@
 name: Release catalog event
 
 on:
+  # Exercise the same handoff on installation and any change to this trigger.
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-event.yml']
   release:
     types: [published, edited, unpublished, deleted, released]
 
@@ -12,4 +16,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: echo "Release metadata changed. Rebuild from the default branch."
+      - run: echo "Refresh verified releases from the default branch."

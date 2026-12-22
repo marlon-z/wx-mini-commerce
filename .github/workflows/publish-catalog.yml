@@ -9,7 +9,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/publish-catalog.yml'
-      - '.github/workflows/release-event.yml'
+      - 'tools/release-catalog.js'
   schedule:
     - cron: '17 4 * * *'
 
