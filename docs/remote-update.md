@@ -6,11 +6,13 @@
 
 2.0.2 起，未启用远程工作流时，负责人可从「管理工作台 → 更多 → 版本记录」点击「检查更新」。打开页面和下拉刷新只读取当前构建、已有记录和本实例缓存。检查不需要启用写入、登记升级计划、配置 GitHub Actions 或新增定时器。
 
-### 私有仓库首次配置
+### 公开仓库的默认设置
 
-1. 用能访问商业库的账号[创建细粒度令牌](https://github.com/settings/personal-access-tokens/new)，选择商业库的所有者，仅勾选 `marlon-z/wx-mini-commerce`，设置有效期，仓库权限选 **Contents → Read-only**。若组织需要批准，等批准后验证。
-2. 将令牌保存在处理 `studio.version` 的管理云函数环境变量 `COMMERCE_RELEASE_TOKEN`。管理入口与其他服务合并时，仅配置该入口所在的函数。各项目独立管理，不复制到小程序、构建产物、代码仓库或聊天，不复用工作流令牌。若商业库改为公开，可匿名读取。[GitHub 发行记录接口](https://docs.github.com/en/rest/releases/releases#list-releases)和[文件读取接口](https://docs.github.com/en/rest/repos/contents#get-repository-content)均支持此读取权限。
-3. 部署新版管理服务后，用新版预览点击检查。核对当前内置版本、云端商业模块和最新正式版。若看到「请先更新管理云函数」，检查实际部署目标。授权不可用时核对仓库、令牌权限与有效期。无需手动写入 `commerce_update`。
+1. 让提供 `studio.version` 的管理服务能通过 HTTPS 访问 `api.github.com`。官方仓库公开后，[发行记录](https://docs.github.com/en/rest/releases/releases#list-releases)和[发行声明](https://docs.github.com/en/rest/repos/contents#get-repository-content)均可匿名读取。默认不设置 `COMMERCE_RELEASE_TOKEN`。
+2. 负责人打开「管理工作台 → 更多 → 版本记录」，点击「检查更新」。核对当前客户端、实际部署和最新正式版。检查不会启动部署，无需手工写入 `commerce_update`。
+3. 如果出现「请先更新管理云函数」，核对处理版本查询的服务是否已升级。如果匿名请求被限流，稍后再试。已有的无效令牌会影响查询，请由应用负责人检查服务端配置。不要将任何令牌放入小程序、源码或聊天中。
+
+已部署 2.0.2 的项目保留原有版本锁和摘要即可。可选的远程部署工作流仍需要各项目单独授权。
 
 ### 判断与缓存
 

@@ -3,7 +3,7 @@
   "version": "2.0.2",
   "description": "微信小程序交易、会员和售后模块",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "commonjs",
   "main": "index.js",
   "engines": {

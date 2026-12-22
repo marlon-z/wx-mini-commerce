@@ -2,7 +2,7 @@
 
 ## 1. 定位版本和项目
 
-打开目标项目。阅读项目规则，确认主包路径、原订单入口、分包、云函数、微信身份、商品、权益及账本。记录可恢复的提交和配置。首次接入使用满足 [标准后台](admin-standard.md) 的最新兼容稳定版。在没有相应稳定版时，按用户选定的开发分支固定完整提交。程序集成需要私有库读取权限。
+打开目标项目。阅读项目规则，确认主包路径、原订单入口、分包、云函数、微信身份、商品、权益及账本。记录可恢复的提交和配置。首次接入使用满足 [标准后台](admin-standard.md) 的最新兼容稳定版。在没有相应稳定版时，按用户选定的开发分支固定完整提交。通过公开的 HTTPS 地址即可读取本库。分发项目代码时保留 [MIT 许可和版权声明](../LICENSE.md)。
 
 ```sh
 git submodule add https://github.com/marlon-z/wx-mini-commerce.git packages/commerce/kit
@@ -27,7 +27,7 @@ node packages/commerce/kit/tools/release.js digest
 
 - 单函数项目参照 [CloudBase 入口](../adapters/cloudbase/function.js)。自组装 createCommerce 的宿主将 `reader(target.envId)` 作为 resources 传入，复用服务实例及缓存。仅在服务端添加 [server-package.js](../tools/server-package.js) 所列 SDK。保留既有入口、调用身份及旧交易兼容层。
 - 分服务项目从 [admin](../modules/admin/README.md) 复用 workspaceSource、workspaceActions 和 resourceAction。分别注册 studio.overview、studio.search、ops.health。传入原有交易及会员服务，避免重新计算收支和鉴权。操作按角色投影。
-- 按[版本检查与远程升级](remote-update.md)接入 `studio.version`。分服务项目需注册 `updateActions(access, services)`，向管理入口提供实际构建的 `commerce.version` 和 `commerce.sha256`。未启用工作流时，使用私有库的项目在该服务的环境变量中配置 `COMMERCE_RELEASE_TOKEN`，只授予商业库内容读取权限。
+- 按[版本检查与远程升级](remote-update.md)接入 `studio.version`。分服务项目需注册 `updateActions(access, services)`，向管理入口提供实际构建的 `commerce.version` 和 `commerce.sha256`。未启用工作流时，管理服务默认匿名检查正式版，无需配置商业库令牌。
 - 环境、权限、集合、商品、回调、对账触发器逐项核对。保持每类通知单入口、唯一对账任务。服务端更新和客户端提审按本次授权分别执行。不得用另一个项目的凭据或数据进行初始化。
 - 沿用原有权益与历史订单。原业务号、支付尝试号和平台交易号均应可按现有规范查回。新旧协议混合时回归旧单售后、迟付、续费、退款、重复通知和原有账单。
 
