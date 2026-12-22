@@ -18,13 +18,17 @@ function published(n,extra={}){
 }
 const manifest=(n,extra={})=>({version:ver(n),minimum:ver(0),notes:['优化'],client:true,review:true,
   compatible:true,cloud:n>1,cloudOnly:false,rollback:true,migration:false,...extra})
-function setup({rows=[published(0),published(1),published(2)],server=2,send,ci=false,token='private-read'}={}){
-  const calls=[]
+function setup({rows=[published(0),published(1),published(2)],server=2,send,pages,ci=false,token='private-read'}={}){
+  const calls=[],hits=[]
   const env={COMMERCE_RELEASE_TOKEN:token,COMMERCE_GITHUB_TOKEN:'unrelated-actions-token'}
   const ctx={role:'owner',ownerId:actor,actorId:actor,scope:'live',appid:'app',now:1797878400000,
     commerce:base(server),fail:(code,message)=>{throw Object.assign(Error(message),{code})},
     read:async(_,id)=>id==='commerce_update'?ctx.plan:null}
   const check=createReleaseCheck({env,now:()=>ctx.now,send:async(url,opts)=>{
+    if(url.startsWith('https://marlon-z.github.io/')){
+      hits.push({url,opts})
+      return pages?pages(url,opts):new Response(null,{status:503})
+    }
     calls.push({url,opts})
     if(send)return send(url,opts)
     const data=url.includes('/contents/')?manifest(parseInt(url.slice(-1),16)):rows
@@ -32,7 +36,7 @@ function setup({rows=[published(0),published(1),published(2)],server=2,send,ci=f
   }})
   const actions=updateActions(createAccess({services:['admin']}),['admin'],()=>ci?()=>assert.fail('dispatch'):null,check)
   const run=(n=2,extra={checkRelease:true})=>actions['studio.version'].run(ctx,{kitVersion:ver(n),envVersion:'develop',...extra})
-  return {run,calls,ctx,env}
+  return {run,calls,hits,ctx,env}
 }
 
 test('only an explicit owner check reads GitHub, without a CI grant, plan or configuration change',async()=>{
@@ -107,9 +111,9 @@ test('compare client and deployed versions independently, including the 2.0.1 cl
 
 test('select numeric stable tags only, with complete pagination and no forwarded pagination URL',async()=>{
   const page1=Array(100).fill(published(12,{draft:true,html_url:'https://github.com/'+repo+'/releases/untagged/temporary'}))
-  const page2=[published(2),published(10),published(11,{prerelease:true}),published(15,{tag_name:'v2.0.15-rc.1',html_url:'https://github.com/'+repo+'/releases/tag/v2.0.15-rc.1'})]
-  const f=setup({send:async(url)=>Response.json(url.endsWith('page=1')?page1:url.endsWith('page=2')?page2:manifest(10))})
-  const result=(await f.run()).catalog
+  const page2=[published(9),published(10),published(11,{prerelease:true}),published(15,{tag_name:'v2.0.15-rc.1',html_url:'https://github.com/'+repo+'/releases/tag/v2.0.15-rc.1'})]
+  const f=setup({server:9,send:async(url)=>Response.json(url.endsWith('page=1')?page1:url.endsWith('page=2')?page2:manifest(10))})
+  const result=(await f.run(9)).catalog
   assert.equal(result.target,ver(10))
   assert.equal(result.state,'available')
   assert.equal(f.calls.length,3)
@@ -144,7 +148,8 @@ test('missing access, rate limits, timeouts, incomplete catalogs and inconsisten
 
 test('incompatible releases and missing manifests never authorize or claim a safe upgrade',async()=>{
   for(const extra of [{compatible:false},{migration:true},{rollback:false},{minimum:'2.0.1'},{version:'bad'}]){
-    const f=setup({server:0,send:async url=>Response.json(url.includes('/contents/')?manifest(2,extra):[published(0),published(2)])})
+    const f=setup({server:0,send:async url=>Response.json(url.includes('/contents/')?
+      url.endsWith(base(2).commit)?manifest(2,extra):manifest(1):[published(0),published(1),published(2)])})
     const {update,catalog}=await f.run(0)
     assert.equal(catalog.state,'unverified')
     assert.equal(update.canRequest,false)
@@ -162,11 +167,11 @@ test('a fully deployed cloud-only release does not require an unchanged client t
 test('the real gateway accepts old clients and owner reads with writes disabled, without a deployment record',async t=>{
   const {instance}=require('../examples/standard')
   const names=require('..').collectionsFor('live')
-  const {admin,app,client,db}=instance({commerce:base(2),writable:()=>false})
+  const {admin,app,client,db}=instance({commerce:base(3),writable:()=>false})
   const old={kitVersion:'2.0.1',envVersion:'release'}
   const request={kitVersion:'2.0.2',checkRelease:true}
   const before=structuredClone(db.data.get(names.configs))
-  const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json([published(2)]))
+  const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json(file()))
   const previous=await admin('studio.version',old)
   assert.equal(previous.ok,true)
   assert.ok(Array.isArray(previous.data.functions))
@@ -176,7 +181,82 @@ test('the real gateway accepts old clients and owner reads with writes disabled,
   const checked=await admin('studio.version',request)
   assert.equal(checked.ok,true)
   assert.equal(checked.data.catalog.state,'current')
+  assert.equal(checked.data.catalog.target,'2.0.3')
+  assert.equal(checked.data.catalog.current,'2.0.2')
   assert.equal(fetch.mock.callCount(),1)
   assert.equal(checked.profile.permissions.includes('studio.update'),false)
   assert.deepEqual(db.data.get(names.configs),before)
+})
+
+const pagesURL='https://marlon-z.github.io/wx-mini-commerce/latest.json'
+function file(){
+  return {schema:1,repository:repo,version:ver(3),releases:[3,2,1,0].map(n=>({
+    ...base(n),publishedAt:'2026-12-22T00:00:00Z',
+    release:manifest(n,n===0?{minimum:'1.6.0'}:n===3?{client:false,review:false,cloudOnly:true}:{})
+  }))}
+}
+test('Pages is anonymous even with a token, one file handles client-only, cloud-only and multi-step comparisons',async()=>{
+  for(const [server,client,state,cloud,review] of [[3,2,'current',false,false],[2,2,'available',true,false],[0,1,'available',true,true],[3,3,'current',false,false]]){
+    const f=setup({server,pages:async()=>Response.json(file())})
+    await f.run(client,{})
+    assert.equal(f.hits.length,0)
+    const [a,b]=await Promise.all([f.run(client),f.run(client)])
+    assert.deepEqual(a,b)
+    assert.equal(a.catalog.state,state)
+    assert.equal(a.catalog.target,ver(3))
+    assert.equal(!!a.catalog.cloud,cloud)
+    assert.equal(!!a.catalog.review,review)
+    assert.equal(a.update.canRequest,false)
+    await f.run(client)
+    assert.equal(f.calls.length,0)
+    assert.equal(f.hits.length,1)
+    const {url,opts}=f.hits[0]
+    assert.equal(url,pagesURL)
+    assert.equal(opts.redirect,'error')
+    assert.equal(opts.credentials,'omit')
+    assert.ok(opts.signal)
+    assert.equal(new Headers(opts.headers).get('authorization'),null)
+    assert.doesNotMatch(JSON.stringify(opts),/private-read|unrelated-actions-token/)
+  }
+})
+test('Pages failure, stale data, redirects and bad evidence fall back to official API only',async()=>{
+  const malformed=mutate=>async()=>{const value=file(); mutate(value);return Response.json(value)}
+  for(const pages of [
+    async()=>{throw new DOMException('timeout','TimeoutError')},
+    async()=>new Response(null,{status:429}),async()=>new Response('invalid'),
+    async()=>Response.redirect('https://example.org/'),
+    async()=>Response.json(file(),{headers:{'content-length':'10000000'}}),
+    malformed(v=>v.repository='other/repo'),malformed(v=>v.version='1.0.0'),
+    malformed(v=>v.schema=2),malformed(v=>v.releases.splice(1,1)),
+    malformed(v=>v.releases[1].commit='1'.repeat(40)),malformed(v=>v.releases[0].release.review=true),
+    malformed(v=>v.releases[0].sha256='bad'),malformed(v=>v.releases.push(v.releases[0]))
+  ]){
+    const f=setup({pages})
+    const {catalog}=await f.run()
+    assert.equal(catalog.state,'current')
+    assert.equal(catalog.target,ver(2))
+    assert.equal(f.hits.length,1)
+    assert.equal(f.calls.length,1)
+    assert.ok(f.calls[0].url.startsWith(root+'/releases?'))
+  }
+})
+test('an incompatible official release stays blocked with no REST retry',async()=>{
+  const data=file()
+  data.releases[0].release.compatible=false
+  const f=setup({pages:async()=>Response.json(data)})
+  assert.equal((await f.run()).catalog.state,'unverified')
+  assert.equal(f.calls.length,0)
+})
+test('a missing intermediate patch cannot hide an earlier client review requirement',async()=>{
+  const partial=file()
+  partial.releases.splice(1,1)
+  const pages=async()=>Response.json(partial)
+  const complete=setup({server:1,pages,send:async url=>Response.json(url.includes('/contents/')?
+    url.endsWith(base(3).commit)?manifest(3,{client:false,review:false,cloudOnly:true}):manifest(2):
+    [published(3),published(2),published(1)])})
+  const restored=(await complete.run(1)).catalog
+  assert.equal(restored.state,'available')
+  assert.equal(restored.review,true)
+  const missing=setup({server:1,pages,rows:[published(3),published(1)]})
+  assert.equal((await missing.run(1)).catalog.state,'unverified')
 })

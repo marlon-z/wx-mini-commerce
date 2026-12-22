@@ -2,11 +2,11 @@
 
 在微信小程序里接入**虚拟支付、订单、会员权益和管理后台**。多个小程序共用一套交易代码，各自使用自己的 AppID、云环境、数据库和支付凭据，独立决定何时升级。
 
-**正式版** [v2.0.2](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.2) · [源码](https://github.com/marlon-z/wx-mini-commerce/tree/v2.0.2) · [更新记录](CHANGELOG.md) · [AI 工作指南](SKILL.md) · [MIT 许可证](LICENSE.md)
+**正式版** [v2.0.3](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.3) · [源码](https://github.com/marlon-z/wx-mini-commerce/tree/v2.0.3) · [更新记录](CHANGELOG.md) · [AI 工作指南](SKILL.md) · [MIT 许可证](LICENSE.md)
 
 [让 AI 接入](#让-ai-接入) · [先看效果](#先看效果) · [功能清单](#功能清单) · [接入与验收](#接入与验收) · [扩展与升级](#扩展与升级) · [开发文档](#开发文档)
 
-本项目按 [MIT 许可证](LICENSE.md) 开源，可免费使用、修改和商用。获取源码和在 2.0.2 中[检查更新](docs/remote-update.md)均可匿名访问，无需配置 GitHub 令牌。
+本项目按 [MIT 许可证](LICENSE.md) 开源，可免费使用、修改和商用。获取源码和[检查更新](docs/remote-update.md)均可匿名访问，无需给小程序配置 GitHub 令牌或工作流。
 
 ## 让 AI 接入
 
@@ -35,7 +35,7 @@
 
 [界面参考图](docs/screens/README.md) · [工作台功能标准](docs/admin-standard.md) · [配色及组件](docs/ui-standard.md) · [存量项目接入](docs/integration.md) · [验收表](docs/acceptance.md) · [升级与恢复](docs/upgrade.md)
 
-从 1.x 升级时要交接工作台文件、注册新的管理接口及路由，原有交易数据沿用。首次接入请使用正式发行的标签和校验清单。从 2.0.0 或 2.0.1 [升级到 2.0.2](docs/upgrade.md)时，先部署提供 `studio.version` 的新版管理服务，再验收客户端并提审。无需迁库。
+从 1.x 升级时要交接工作台文件、注册新的管理接口及路由，原有交易数据沿用。首次接入请使用正式发行的标签和校验清单。从 2.0.2 [升级到 2.0.3](docs/upgrade.md)时，只需更新提供 `studio.version` 的管理服务，沿用 2.0.2 客户端，无需微信提审。从 2.0.0 或 2.0.1 跨版升级还需更新客户端并提审。均无需迁库。
 
 ## 先看效果
 
@@ -44,7 +44,7 @@
 用 Node.js 22 和微信开发者工具即可本地预览。已有本库源码时，进入仓库根目录直接执行最后一行。输出目录必须尚未创建。
 
 ```sh
-git clone --branch v2.0.2 --single-branch https://github.com/marlon-z/wx-mini-commerce.git
+git clone --branch v2.0.3 --single-branch https://github.com/marlon-z/wx-mini-commerce.git
 cd wx-mini-commerce
 node tools/assemble.js ../commerce-preview
 ```
@@ -107,7 +107,7 @@ node tools/assemble.js ../commerce-preview
 | 功能 | 接入状态 | 验证结果或原因 | 下一步 |
 | --- | --- | --- | --- |
 | 全额退款 | 已接入 | 管理后台订单详情可发起退款。模拟重复通知只入账一次，真机待验收 | 负责人实测退款并核对权益和净额 |
-| 检查更新 | 已接入 | 负责人核对了当前内置版本和 GitHub 最新正式版 | 在目标环境验证授权失效时的提示 |
+| 检查更新 | 已接入 | 负责人核对了当前内置版本和 GitHub 最新正式版 | 在目标环境验证网络异常时的提示 |
 | 手机升级 | 未接入 | 工作流尚未获得部署授权 | 配置权限后验证升级和回退 |
 | 会员续费 | 不适用 | 本项目按单项买断，没有会员期限 | 验证单项授权和撤销 |
 
@@ -135,7 +135,7 @@ node tools/assemble.js ../commerce-preview
 | 修复多个项目都可能遇到的问题 | 在通用库复现、补测试并修复。发布稳定版后，已接入的项目由负责人选择升级时间。 |
 | 只更新兼容的云端逻辑 | 核对服务差异、旧客户端兼容性、迁移要求和回退路径，按项目独立部署。 |
 | 更新小程序页面、管理分包或客户端 SDK | 重新构建，提交微信审核，通过并发布后用户才能使用新客户端功能。 |
-| 从手机检查更新 | 负责人点击「检查更新」即可对比内置版本与最新正式版。未启用远程工作流时，管理服务[匿名查询 GitHub 正式版](docs/remote-update.md)。 |
+| 从手机检查更新 | 负责人点击「检查更新」即可对比内置版本与最新正式版。未启用远程工作流时，管理服务优先读取[公开版本清单](https://marlon-z.github.io/wx-mini-commerce/latest.json)，读取或校验失败时[改查 GitHub API](docs/remote-update.md)。 |
 | 从手机发起升级 | 按[远程升级说明](docs/remote-update.md)配置项目工作流和受限授权。工作流模板默认不启用，升级由负责人手动发起。 |
 
 **如何给 AI 下达升级指令？** 在已接入的小程序目录中复制下面这句话。手机上的版本提示用于了解发布情况，升级前仍需核对本项目的实际差异。

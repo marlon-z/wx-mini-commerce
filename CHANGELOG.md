@@ -1,3 +1,10 @@
+# [2.0.3 正式版](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.3)
+
+- 管理服务优先读取[公开版本清单](https://marlon-z.github.io/wx-mini-commerce/latest.json)，读取或校验失败时改查 GitHub REST API。小程序无需为[检查更新](docs/remote-update.md)配置令牌或工作流。
+- 商业库通过自己的 GitHub Actions 发布版本清单。各应用仍由负责人决定升级时间。
+
+[从 2.0.2 升级](docs/upgrade.md)仅更新管理服务与发行工具，原客户端继续使用，无需提审。从 2.0.0 或 2.0.1 跨版升级仍需更新客户端并提审。无需迁库。
+
 # [2.0.2 正式版](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.2)
 
 - 未启用远程工作流时，负责人可在「版本记录」点击「检查更新」，由管理服务只读查询 GitHub 正式发行记录。官方仓库公开后，可直接[匿名检查更新](docs/remote-update.md)。

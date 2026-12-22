@@ -54,7 +54,7 @@ const handle = createAdminGateway({
 
 ## 检查正式版
 
-`studio.version` 在没有远程工作流时调用[发行检查](release-check.js)。只接受负责人点击后传入的版本信息与显式检查标志。客户端版本仅供展示和比较。服务端从本次部署的版本与摘要识别云端，通过 [GitHub 适配器](../../adapters/github/releases.js) 只读获取声明，和构建工具共用[正式发行筛选规则](release-record.js)。沿用原网关的读取权限及审计。无新集合和索引，无升级、支付或授权副作用。错误状态和恢复见[远程更新说明](../../docs/remote-update.md)。
+`studio.version` 在没有远程工作流时调用[发行检查](release-check.js)。只接受负责人点击后传入的版本信息与显式检查标志。客户端版本仅供展示和比较。服务端从本次部署的版本与摘要识别云端，通过 [GitHub 适配器](../../adapters/github/releases.js) 优先匿名读取 Pages 的 `latest.json`，缺少有效依据时回退到 GitHub REST API。和构建工具共用[正式发行筛选规则](release-record.js)。沿用原网关的读取权限及审计。无新集合和索引，无升级、支付或授权副作用。错误状态和恢复见[远程更新说明](../../docs/remote-update.md)。
 
 ## 升级判断
 

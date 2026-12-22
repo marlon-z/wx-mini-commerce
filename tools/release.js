@@ -28,6 +28,7 @@ function inventory(directory=root) {
       if(stat.isDirectory()) visit(rel)
       else {
         assert.ok(/\.(?:js|json|md)$/.test(file)||file==='.gitignore'||
+          rel==='.github/workflows/publish-catalog.yml'||rel==='.github/workflows/release-event.yml'||
           /^ui\/(?:shared|standalone)\/[a-zA-Z0-9_./-]+\.(?:wxml|wxss|wxs|png|jpg|svg)$/.test(rel)||
           /^docs\/screens\/[a-z][a-z-]*\.png$/.test(rel)||
           /^tools\/ci\/[a-z0-9_-]+\.ya?ml$/.test(rel),'Unexpected release file '+rel)

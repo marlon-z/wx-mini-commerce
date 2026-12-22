@@ -6,8 +6,7 @@ const publicUrl='https://github.com/'+repository+'/releases/tag/'
 
 // Always construct each URL locally, including the next page. The host Actions
 // credential is for a different repository and never enters this adapter.
-function releaseSource(token,send=globalThis.fetch) {
-  const signal=AbortSignal.timeout(6500)
+function releaseSource(token,send=globalThis.fetch,signal=AbortSignal.timeout(6500)) {
   async function get(path,accept) {
     const headers={Accept:accept,'User-Agent':'wx-mini-commerce','X-GitHub-Api-Version':'2022-11-28'}
     if(token)headers.Authorization='Bearer '+token
@@ -42,4 +41,23 @@ function releaseSource(token,send=globalThis.fetch) {
   return {releases,manifest}
 }
 class AccessError extends Error {}
-module.exports={releaseSource,AccessError}
+// The Pages origin receives no credentials, dynamic parameters or identifiers.
+async function readPages(send=globalThis.fetch){
+  const url='https://marlon-z.github.io/wx-mini-commerce/latest.json'
+  const response=await send(url,{headers:{Accept:'application/json'},credentials:'omit',
+    redirect:'error',signal:AbortSignal.timeout(2300)})
+  const max=512*1024
+  if(response.status!==200 || response.redirected || !response.body ||
+     Number(response.headers.get('content-length'))>max)throw Error('PAGE_UNAVAILABLE')
+  const chunks=[]
+  let length=0
+  for await(const chunk of response.body){
+    length+=chunk.length
+    if(length>max)throw Error('PAGE_TOO_LARGE')
+    chunks.push(chunk)
+  }
+  const doc=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  if(doc?.repository!==repository || doc.schema!==1)throw Error('INVALID_PAGE')
+  return doc
+}
+module.exports={releaseSource,AccessError,readPages}

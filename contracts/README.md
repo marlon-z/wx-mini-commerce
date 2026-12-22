@@ -29,7 +29,9 @@
 
 [client.v2 清单](console.json)列出基础路由、负责人只读核验所需动作和会员模板。服务端在原 admin.v1 上提供 studio.overview、studio.search 和 ops.health。客户端权限根据原有角色和服务端可用动作获取。无扩展时不依赖运营模块。工作台读取失败区域必须显式标出。资源无有效样本返回空，未配置时可附 unconfigured。CloudBase 适配器只从目标环境采集聚合数据。详见[业务边界](../docs/extensions.md)与[验收规则](../docs/acceptance.md)。
 
-## 2.0.2 检查更新
+## 检查更新（2.0.2 起）
+
+2.0.3 沿用以下客户端契约。服务端优先读取[公开清单](../docs/decisions/2026-12-22-pages.md)，备用来源为 GitHub REST API。例子中的客户端和服务端版本可不同。
 
 负责人沿用 `admin.v1` 的 `studio.version`。示例请求为 `{"kitVersion":"2.0.2","envVersion":"develop","checkRelease":true}`。新标志可选，未提供时不访问 GitHub。禁止客户端传入仓库、目标版本、令牌或地址。读取可在管理写开关关闭时使用。
 
