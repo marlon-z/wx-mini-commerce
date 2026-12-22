@@ -1,77 +1,139 @@
-# 微信小程序通用商业系统
+# 搭木 DamuKit
 
-在微信小程序里接入**虚拟支付、订单、会员权益和管理后台**。多个小程序共用一套交易代码，各自使用自己的 AppID、云环境、数据库和支付凭据，独立决定何时升级。
+**专注你的业务，剩下的交给搭木。**
 
-**正式版** [v2.0.3](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.3) · [源码](https://github.com/marlon-z/wx-mini-commerce/tree/v2.0.3) · [更新记录](CHANGELOG.md) · [AI 工作指南](SKILL.md) · [MIT 许可证](LICENSE.md)
+搭木是一套开源的**微信小程序商业开发套件**，基于腾讯云开发（CloudBase），提供微信虚拟支付、订单管理、会员权益和退款对账。用户在小程序里购买和查单，负责人可直接在小程序的管理后台处理售后、查看收支。
 
-[让 AI 接入](#让-ai-接入) · [先看效果](#先看效果) · [功能清单](#功能清单) · [接入与验收](#接入与验收) · [扩展与升级](#扩展与升级) · [开发文档](#开发文档)
+DamuKit is an open-source WeChat Mini Program commerce kit for virtual payments, orders, memberships and refunds, with a mobile admin dashboard.
 
-本项目按 [MIT 许可证](LICENSE.md) 开源，可免费使用、修改和商用。获取源码和[检查更新](docs/remote-update.md)均可匿名访问，无需给小程序配置 GitHub 令牌或工作流。
+[**让 AI 接入**](#让-ai-接入) · [本地预览](#先看效果) · [功能](#功能清单) · [升级](#扩展与升级) · [FAQ](#常见问题) · [文档](#开发文档)
+
+[正式版 v2.0.3](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.3) · [MIT 许可证](LICENSE.md) · [更新记录](CHANGELOG.md)
+
+## 界面预览
+
+| 工作台 | 订单中心 | 云资源 |
+| :---: | :---: | :---: |
+| [<img src="docs/screens/dashboard.png" width="179" alt="微信小程序管理工作台，汇总期间收支、云资源和会员情况">](docs/screens/dashboard.png) | [<img src="docs/screens/orders.png" width="307" alt="订单中心，按日期和单号片段查询付款与退款记录">](docs/screens/orders.png) | [<img src="docs/screens/resources.png" width="224" alt="CloudBase 套餐余量、资源点消耗分布和数据库读写次数">](docs/screens/resources.png) |
+| 看收支 | 查退款 | 看余量 |
+
+点击图片查看原图。页面由实际模板离线渲染，用户、交易和资源用量均为示例数据。[查看全部 15 张界面图](docs/screens/README.md)
+
+<details>
+<summary><strong>支付与售后</strong> · 付款核验与退款入账</summary>
+
+| 核对原订单 | 发起退款 | 查看收支 |
+| :---: | :---: | :---: |
+| [<img src="docs/screens/detail.png" width="210" alt="订单详情中的付款明细、权益变化和事件时间线">](docs/screens/detail.png) | [<img src="docs/screens/refund.png" width="282" alt="负责人核对原付款的可退金额并选择退款原因">](docs/screens/refund.png) | [<img src="docs/screens/finance.png" width="172" alt="按日期查询收款、退款、净收和逐笔对账记录">](docs/screens/finance.png) |
+
+先确认是哪一次付款，再核对可退金额。平台确认退款后，收支按实际退款金额计算。[查看退款流程](docs/decisions/2026-12-21-owner-refunds.md)
+
+</details>
+
+<details>
+<summary><strong>会员与商品</strong> · 选卡、查会员与管理商品</summary>
+
+| 会员中心 | 用户档案 | 商品管理 |
+| :---: | :---: | :---: |
+| [<img src="docs/screens/member.png" width="245" alt="买家在会员中心比较月卡、季卡和年卡的价格与期限">](docs/screens/member.png) | [<img src="docs/screens/users.png" width="224" alt="会员管理页中的有效会员数、即将到期人数和用户档案">](docs/screens/users.png) | [<img src="docs/screens/products.png" width="224" alt="会员商品列表中的定价、在售状态和支付渠道">](docs/screens/products.png) |
+
+按项目配置商品和权益。销售开关控制本小程序的购买入口，微信平台的道具仍在微信后台管理。
+
+</details>
+
+<details>
+<summary><strong>人员与维护</strong> · 授权、审计与检查更新</summary>
+
+| 人员权限 | 操作日志 | 版本记录 |
+| :---: | :---: | :---: |
+| [<img src="docs/screens/personnel.png" width="224" alt="负责人查看和管理后台工作人员权限">](docs/screens/personnel.png) | [<img src="docs/screens/audit.png" width="224" alt="操作审计页按操作号、对象和处理结果筛选">](docs/screens/audit.png) | [<img src="docs/screens/versions.png" width="224" alt="版本记录页展示客户端和商业系统版本、检查更新及 AI 指令入口">](docs/screens/versions.png) |
+
+按工作职责授权。检查更新时能分别核对客户端、商业系统和已部署服务的版本。
+
+</details>
 
 ## 让 AI 接入
 
-在 AI 编程工具中打开**目标小程序的项目目录**，让 AI 能读取本仓库，然后复制下面这一句话。新项目和已有小程序都适用。
+用 Codex、Claude Code 或 Cursor 等 AI 编程工具打开**目标小程序的项目目录**。选择下面一条指令，复制到新对话即可。
+
+### 1. 首次接入或替换旧系统
 
 ```text
 阅读 https://github.com/marlon-z/wx-mini-commerce 的 README.md 和 SKILL.md，按照规范为当前微信小程序完整接入最新兼容的正式版，完成测试后给我验收。
 ```
 
-**什么时候需要你操作？** 已登录且能确定目标环境时，AI 可以直接继续。遇到扫码、应用仓库授权或支付凭据配置，AI 会引导你在对应的授权页或服务端配置界面完成。新建或购买环境、迁移线上数据、切换现有支付入口、真实交易和发布，按实际需要集中确认。
+可以补上一句业务需求，例如「沿用现有商品和会员期限，切换前先核对历史订单」或「做一张 12 元的月卡，有效期 30 天」。
 
-**怎么验收？** 按[功能清单](#功能清单)逐项查看[验收表](#逐项验收表)，再扫码测试。缺少权限、配置或测试条件的功能要保留在表中。具体执行步骤见[首次接入](SKILL.md#首次接入)。
+### 2. 升级已有项目
 
-### 可选补充 · 你的业务需求
+```text
+阅读 https://github.com/marlon-z/wx-mini-commerce 的 SKILL.md 和 docs/upgrade.md，将当前小程序的商业系统升级到最新兼容正式版，测试「检查更新」及原有功能后给我验收。
+```
 
-| 你的项目 | 可以直接追加给 AI 的话 |
-| --- | --- |
-| 新建会员制小程序 | 先做一张 12 元、30 天的月卡。续费延长有效期，部分退款保留权益，全额退款只撤销对应付款的权益。 |
-| 已有小程序更换商业系统 | 沿用现有商品编号、价格、期限及续费规则。切换前给我新旧数据核对结果和回退方法。 |
-| 单项买断 | 参考买断示例，每本书独立授权。买两本后退掉一本，另一本仍然可以使用。 |
-| 积分或 Token 计费 | 复用订单和收退款能力，在本项目实现余额、消耗和退款规则，把用量统计与现金收支分开。 |
+### 3. 扩展专属功能
 
-## 2.0 标准工作台
+```text
+阅读 https://github.com/marlon-z/wx-mini-commerce 的 SKILL.md 和 docs/extensions.md，按我补充的需求在当前小程序中开发专属功能，复用现有菜单、权限和审计，验证升级后仍能使用。
+```
 
-新应用和存量应用从同一处装配管理后台。统一界面、搜索、收支、会员统计、云资源及快捷入口。活动、计费和专属内容由各自项目提供。
+把活动规则、奖励条件或想看的报表追加在指令后。扩展放在小程序仓库，公共模块由搭木统一维护。
 
-[界面参考图](docs/screens/README.md) · [工作台功能标准](docs/admin-standard.md) · [配色及组件](docs/ui-standard.md) · [存量项目接入](docs/integration.md) · [验收表](docs/acceptance.md) · [升级与恢复](docs/upgrade.md)
+**接入时需要你做什么？** AI 可以先检查项目、复用已登录的开发工具、装配页面和运行测试。遇到扫码登录、授权或支付配置时，在相应平台完成操作。真实收退款、线上切换和发布按你的授权执行。
 
-从 1.x 升级时要交接工作台文件、注册新的管理接口及路由，原有交易数据沿用。首次接入请使用正式发行的标签和校验清单。从 2.0.2 [升级到 2.0.3](docs/upgrade.md)时，只需更新提供 `studio.version` 的管理服务，沿用 2.0.2 客户端，无需微信提审。从 2.0.0 或 2.0.1 跨版升级还需更新客户端并提审。均无需迁库。
+**完成后看什么？** 请 AI 给出[逐项验收表](#逐项验收表)，分开列出本地测试、云端部署和真机结果。项目接入后，也可以在「管理工作台 → 更多 → 版本记录 → 接入 AI 开发工具」复制指令。
+
+> **AI 编程助手**　先读 [SKILL.md](SKILL.md) 和 [AGENTS.md](AGENTS.md)，再根据任务查看[接入步骤](docs/integration.md)、[标准工作台](docs/admin-standard.md)、[接口契约](contracts/README.md)或[升级与恢复](docs/upgrade.md)。以 [GitHub 正式发行](https://github.com/marlon-z/wx-mini-commerce/releases)核对实际版本。
+
+## 为什么选择搭木
+
+假设用户付了 12 元买月卡，网络中断后又收到两次发货通知。搭木按平台核实的交易发放一次权益。后来用户退了 4 元，后台显示净收 8 元。在默认会员示例中，部分退款保留会员，累计退满 12 元后只撤销这笔付款的权益。你可以用[离线示例](#先看效果)复现这个过程。
+
+| 你的项目 | 可以直接复用 | 由你的项目决定 |
+| --- | --- | --- |
+| 工具类小程序 | 选卡、付款、续费、到期管理 | 卡种、价格和付费功能 |
+| AI 应用 | 订单、收退款、对账和用户查询 | 积分或 Token 的发放、消耗和退回 |
+| 数字内容 | 购买记录和[按件授权示例](examples/buyout/) | 书籍、课程或其他内容的访问规则 |
+| 已有付费业务 | 管理后台、权限、日志和升级工具 | 旧数据映射、历史订单处理和切换时间 |
+
+### 实际应用案例
+
+- **语控提词器**以搭木管理订单和会员。赠卡活动、语音跟读额度由提词器自己维护。
+- **实时语音翻译器**复用付费、订单查询和售后管理，翻译功能与计费规则保留在自己的项目中。
+
+两个应用分别使用自己的 AppID、云环境、数据库和支付凭据。搭木发布新版后，各项目可以独立选择升级时间。
 
 ## 先看效果
 
-只想看界面时，可以单独运行下面的离线预览。使用上方 AI 接入指令时可跳过本节。
-
-用 Node.js 22 和微信开发者工具即可本地预览。已有本库源码时，进入仓库根目录直接执行最后一行。输出目录必须尚未创建。
+准备好 **Node.js 22** 和**微信开发者工具**。在本地执行下面的命令即可生成独立的游客预览工程。输出目录需要是新目录。
 
 ```sh
 git clone --branch v2.0.3 --single-branch https://github.com/marlon-z/wx-mini-commerce.git
 cd wx-mini-commerce
 node tools/assemble.js ../commerce-preview
+node tools/verify-console.js ../commerce-preview/miniprogram
 ```
 
-在微信开发者工具中导入生成的 **`commerce-preview/` 根目录**，选择包含 `project.config.json` 的那一层。
+在微信开发者工具中导入 **`commerce-preview/` 根目录**，选择包含 `project.config.json` 的那一层。可以打开会员中心、我的订单和管理工作台。游客模式只读，商品和订单默认为空，无需连接正式云环境。
 
-- **看界面**　打开会员中心、我的订单和管理工作台。游客预览只读，商品和订单为空，不连接正式云环境。
-- **找 AI 指令**　「管理工作台 → 更多 → 版本记录 → 接入 AI 开发工具」提供随客户端版本打包的指令。「首次接入」与本页开头的短指令相同。
-- **看交易流程**　在商业库根目录运行下面的示例。结果显示在终端，预览页面仍为空。两个示例都使用模拟支付。
+想验证交易流程，在商业库根目录运行下面的示例。结果输出到终端，不会向预览工程写数据或发起真实扣款。
 
 | 命令 | 预期结果 |
 | --- | --- |
-| `node examples/standard` | 支付 12 元后会员生效。重复通知不重复入账。退 4 元后净额 8 元，会员仍有效。再退 8 元后净额归零，撤销这笔权益。 |
-| `node examples/buyout` | 分别购买两本书。第一本部分退款时仍可读，全退后只保留第二本的权限。 |
+| `node examples/standard` | 月卡付款、重复通知、部分退款和全额退款。净收依次为 12、12、8、0 元，终端以分显示。 |
+| `node examples/buyout` | 买两本书，退掉其中一本。另一本仍可阅读。 |
 
 ## 功能清单
 
-逐项核对下表中的功能。具体行为以所选版本的[接口契约](contracts/README.md)和[回归测试](tests/)为准。若所选版本缺少项目需要的功能，在验收表中说明差距。
+对照下表区分搭木提供的公共能力与项目需要配置的部分。详细行为见[接口契约](contracts/README.md)和[回归测试](tests/)。
 
-| 模块 | 商业系统提供 | 小程序自己决定 |
+| 模块 | 搭木提供 | 小程序自己决定 |
 | --- | --- | --- |
-| [标准工作台](docs/admin-standard.md) | 综合搜索、日期、统计、金额隐私与可调整快捷入口 | 可选业务栏目 |
-| [云资源](docs/admin-standard.md#数据约定) | 套餐总量、用量、剩余、分布和查询时间 | 本应用环境及读取授权 |
+| [标准工作台](docs/admin-standard.md) | 按日期查看收支和会员数据、搜索订单或用户、隐藏金额、调整快捷入口 | 可选业务栏目 |
+| [云资源](docs/admin-standard.md#数据约定) | 套餐余量、云函数调用、数据库读写、存储用量和查询时间 | 本应用环境及读取授权 |
 | [设计系统](docs/ui-standard.md) | 主题、组件、公共会员模板和管理页面 | 业务首页与权益内容 |
 | [订单](modules/order/README.md) | 创建、续付、关闭、换购、历史查询、支付中断恢复 | 购买入口、商品展示、业务文案 |
 | [支付与发货](modules/payment/README.md) | 微信虚拟支付、付款核验、发货、通知去重、自动对账 | 微信道具、渠道开关、支付配置 |
-| [退款与售后](docs/decisions/2026-12-21-owner-refunds.md) | 负责人退款、部分与全额退款、进度查询、退款入账及权益核对 | 适用渠道、部分退款后的权益规则 |
+| [退款与售后](docs/decisions/2026-12-21-owner-refunds.md) | 普通虚拟支付的部分和全额退款、进度查询、入账及权益核对 | 适用渠道、部分退款后的权益规则 |
 | [会员与权益](modules/membership/README.md) | 限期会员、永久会员、续费、按付款发放与撤销，支持替换权益策略 | 卡种、定价、单项授权或用量计费规则 |
 | [交易管理](modules/admin/README.md) | 订单搜索与筛选、逐笔核验、商品管理、用户查询、权益调整 | 商品清单、上下架安排、授权范围 |
 | [财务管理](modules/admin/README.md#历史收支时间核对) | 收款、退款、净额、累计收支、账单核对 | 核对周期、专属报表 |
@@ -80,9 +142,41 @@ node tools/assemble.js ../commerce-preview
 | [AI 开发接入](SKILL.md) | 接手项目、首次接入、扩展功能、检查升级、反馈公共问题 | 项目开发规范、验证命令和扩展位置 |
 | [业务扩展](ui/README.md) | 菜单注册、页面插槽、授权动作和权益接口 | 邀请、签到、赠卡、积分、广告奖励等具体玩法 |
 
-普通微信虚拟支付支持负责人按单笔付款发起全额或部分退款。申请受理后，管理端和买家订单列表可显示「退款中」，点击可查询原单。到账后按确认金额入账。Apple 渠道在后台提供申请指引，用户向 Apple 申请退款。详见[退款流程](docs/decisions/2026-12-21-owner-refunds.md)。
+## 常见问题
 
-纯净版不预置活动。「签到送积分」「邀请送会员」等玩法由各项目独立实现并保存数据，未注册扩展时不显示对应菜单。
+### 搭木可以免费商用吗？
+
+可以。源码按 [MIT 许可证](LICENSE.md)开放，允许使用、修改、分发和商用。分发副本或实质性部分时需保留版权和许可声明。云资源与第三方服务费用由各平台另行计算。
+
+### 需要购买域名或服务器吗？
+
+本地预览不需要。标准方案使用微信小程序和腾讯云开发 CloudBase 云函数，无需为搭木单独购买常驻服务器或配置自有域名。上线前需要准备自己的小程序、云环境和支付配置。
+
+### 不熟悉代码，可以让 AI 帮忙吗？
+
+可以。打开目标项目，复制[首次接入指令](#让-ai-接入)。AI 根据项目实际情况检查依赖、接入服务并测试。账号授权、商品开通、真实付款和发布仍由项目负责人把关。
+
+### 更换系统时能保留老用户和历史订单吗？
+
+支持接入已有项目。先核对微信用户标识、订单、退款和剩余权益，确认哪些数据可直接沿用。字段或权益规则有差异时，先确定映射、迁移和回退方案。详见[旧系统替换验收](#旧系统替换验收)。
+
+### 微信虚拟支付和 Apple IAP 都可以在后台退款吗？
+
+符合条件的普通虚拟支付可由负责人按单笔付款发起全额或部分退款。申请受理后显示「退款中」，可查询进度，成功后按确认金额入账。Apple IAP 由用户向 Apple 申请退款，后台提供申请指引。[查看受理条件](docs/decisions/2026-12-21-owner-refunds.md)
+
+### 可以用自己的积分、Token 或奖励规则吗？
+
+可以。使用[扩展接口](docs/extensions.md)接入业务规则，积分余额与用量记录由应用维护，现金账只记录实际收退款。未注册的活动不显示菜单，也不创建活动数据。
+
+### 升级会覆盖我的活动和专属页面吗？
+
+按扩展规范开发时，活动、计费、报表和业务页面留在自己的仓库。更新只替换公共依赖和生成文件。直接写进依赖目录或生成文件的修改可能被覆盖，升级前应核对差异并回归测试。
+
+### 怎么检查新版本？升级后要重新提审吗？
+
+负责人进入「管理工作台 → 更多 → 版本记录 → 检查更新」。默认可以匿名读取[公开版本清单](https://marlon-z.github.io/wx-mini-commerce/latest.json)，失败时改查 GitHub API。手机发起部署需要另行[配置工作流和授权](docs/remote-update.md)。
+
+只更新兼容的云函数时可以沿用旧客户端。涉及小程序页面、管理分包或客户端 SDK 的变更，需要提交微信审核并发布。例如从 2.0.2 升到 2.0.3 只需同步依赖记录并更新管理服务，手机上仍可能显示内置版本 2.0.2。从 2.0.0 或 2.0.1 跨版升级还要包含 2.0.2 的客户端改动。[查看逐版说明](docs/upgrade.md)
 
 ## 接入与验收
 
@@ -90,7 +184,9 @@ node tools/assemble.js ../commerce-preview
 | --- | --- |
 | 全新小程序 | 用 [assemble.js](tools/assemble.js) 在新目录生成工程。默认提供 `commerce` 云函数入口。把项目配置、接入脚本和扩展放在自己的仓库，确保能从源码重新构建。 |
 | 已有小程序 | 按[页面接入约定](ui/README.md)使用 [client-files.js](tools/client-files.js) 的 `collect()`、`materialize`、`validate` 装配公共页面与 SDK。合并标准路由，交接旧工作台，保留业务首页和专属扩展。已有分服务架构可继续使用。 |
-| 替换原有商业系统 | 先保留可恢复的代码、配置和原服务，按下方步骤核对历史交易。新旧系统交接前，现有用户仍能正常购买、续费和办理售后。 |
+| 替换原有商业系统 | 先保留可恢复的代码、配置和原服务，按下方步骤核对历史交易。交接前确认原有购买、续费和售后入口仍能正常使用。 |
+
+从 1.x 升级时，按[接入步骤](docs/integration.md)交接工作台文件、管理接口和页面路由，保留应用专属入口。
 
 在商业库执行 `node tools/verify-console.js 小程序代码目录`。本地装配通过后，再使用[验收表](docs/acceptance.md)检查实际服务、权限和资源样本。
 
@@ -127,22 +223,13 @@ node tools/assemble.js ../commerce-preview
 
 ## 扩展与升级
 
-**公共功能在这里维护，专属功能在小程序里维护。** 小程序仓库提交自己的业务代码、配置模板、接入脚本、子模块指针和版本锁。构建生成的公共代码不重复提交。
+**公共问题修复一次，各项目按需升级。** 应用仓库保存自己的业务代码、接入脚本、配置模板、子模块指针和版本锁。构建生成的公共代码不重复提交。
 
-| 想做的事 | 做法 |
-| --- | --- |
-| 增加活动或专属报表 | 在小程序仓库注册菜单、页面和服务端权限。升级时回归测试专属数据及入口。 |
-| 修复多个项目都可能遇到的问题 | 在通用库复现、补测试并修复。发布稳定版后，已接入的项目由负责人选择升级时间。 |
-| 只更新兼容的云端逻辑 | 核对服务差异、旧客户端兼容性、迁移要求和回退路径，按项目独立部署。 |
-| 更新小程序页面、管理分包或客户端 SDK | 重新构建，提交微信审核，通过并发布后用户才能使用新客户端功能。 |
-| 从手机检查更新 | 负责人点击「检查更新」即可对比内置版本与最新正式版。未启用远程工作流时，管理服务优先读取[公开版本清单](https://marlon-z.github.io/wx-mini-commerce/latest.json)，读取或校验失败时[改查 GitHub API](docs/remote-update.md)。 |
-| 从手机发起升级 | 按[远程升级说明](docs/remote-update.md)配置项目工作流和受限授权。工作流模板默认不启用，升级由负责人手动发起。 |
+- **扩展业务**　按[扩展约定](docs/extensions.md)注册菜单、页面和服务端权限。例如把赠卡活动放在提词器项目，其他应用不会因此多出活动入口。
+- **升级版本**　用[升级指令](#2-升级已有项目)核对实际变更。日常构建使用锁定提交，各应用由负责人决定何时升级。[升级与回退](docs/upgrade.md)
+- **反馈问题**　可以[提交 Issue](https://github.com/marlon-z/wx-mini-commerce/issues)，附上版本、脱敏复现步骤、预期和实际结果。请去掉用户标识、真实订单、业务源码和密钥。
 
-**如何给 AI 下达升级指令？** 在已接入的小程序目录中复制下面这句话。手机上的版本提示用于了解发布情况，升级前仍需核对本项目的实际差异。
-
-```text
-阅读 https://github.com/marlon-z/wx-mini-commerce 的 SKILL.md 和 docs/upgrade.md，将当前小程序的商业系统升级到最新兼容正式版，测试「检查更新」及原有功能后给我验收。
-```
+### 更多 AI 指令
 
 <details>
 <summary><strong>复制给 AI · 接手一个已接入的项目</strong></summary>
@@ -151,17 +238,6 @@ node tools/assemble.js ../commerce-preview
 请先只读检查当前小程序。阅读项目 AGENTS.md、商业库 SKILL.md 和版本锁。
 告诉我商业库实际版本、订单和支付入口、专属功能放在哪里，以及本地、云端和已发布客户端是否一致。
 列出项目已有的验证命令和下一步建议，不修改文件或云环境。
-```
-
-</details>
-
-<details>
-<summary><strong>复制给 AI · 开发专属功能</strong></summary>
-
-```text
-请先读项目 AGENTS.md 和商业库 SKILL.md。按我给出的业务规则，在小程序仓库接入专属功能。
-复用现有扩展入口、服务端权限和审计，保留公共库、依赖目录和生成文件。
-补充未授权、重复执行、撤销和升级后的回归测试。缺少公共接口时单独列出，先完成本地验证。
 ```
 
 </details>
@@ -193,8 +269,10 @@ node tools/assemble.js ../commerce-preview
 | 阅读目的 | 文档 |
 | --- | --- |
 | 让 AI 按规范接入 | [AI 工作指南](SKILL.md) · [工程规范](AGENTS.md) · [模块说明模板](docs/templates.md) |
+| 查看 2.0 标准工作台 | [功能标准](docs/admin-standard.md) · [页面与操作清单](contracts/console.json) · [配色及组件](docs/ui-standard.md) · [界面图集](docs/screens/README.md) |
 | 接入界面与 SDK | [页面装配](ui/README.md) · [客户端](client/README.md) · [管理端](admin/README.md) |
 | 对接微信和云开发 | [服务配置](modules/runtime/README.md) · [微信适配器](adapters/wechat/README.md) · [CloudBase 存储](adapters/cloudbase/README.md) |
+| 测试与上线 | [接入步骤](docs/integration.md) · [验收清单](docs/acceptance.md) · [检查更新](docs/remote-update.md) · [升级与回退](docs/upgrade.md) |
 | 核对兼容性 | [接口契约](contracts/README.md) · [接口版本](contracts/versions.json) · [发行声明](release.json) · [更新记录](CHANGELOG.md) |
 
 <details>

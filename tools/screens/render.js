@@ -5,7 +5,10 @@ const dir=process.argv[2]
 if(!/^\/tmp\/commerce-compile-[A-Za-z0-9]+\/project$/.test(dir)||JSON.parse(fs.readFileSync(dir+'/project.config.json')).appid!=='touristappid')throw Error('offline only')
 const root=dir+'/miniprogram'
 if(require(root+'/utils/commerce-target').mode!=='offline')throw Error('Not offline')
-const compiler='/Applications/wechatwebdevtools.app/Contents/Resources/package.nw/node_modules/wcc-exec/wcc'
+const compiler=['app.asar.unpacked','package.nw']
+  .map(bundle=>path.join('/Applications/wechatwebdevtools.app/Contents/Resources',bundle,'node_modules/wcc-exec/wcc'))
+  .find(file=>fs.existsSync(file))
+if(!compiler)throw Error('Cannot find wcc in the installed WeChat DevTools for macOS')
 const templates=fs.readdirSync(root,{recursive:true}).filter(f=>/\.wx(ml|s)$/.test(f)).map(f=>'./'+f).sort()
 const compiled=spawnSync(compiler,templates,{cwd:root,maxBuffer:1e7,timeout:4000})
 if(compiled.error || compiled.status!==0)throw compiled.error || Error('WXML failed')
