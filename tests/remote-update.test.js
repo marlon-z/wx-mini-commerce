@@ -128,3 +128,19 @@ test('a newly published incompatible release cannot be silently shown as up-to-d
   assert.equal(v.canRequest,false)
   assert.match(v.reasons[0],/2\.0\.0/)
 })
+
+test('a fulfilled cloud-only patch keeps its verified plan, with no extra deployment rights',async()=>{
+  const f=fixture()
+  const server='2.0.3'
+  f.ctx.commerce={version:server,sha256:pin.sha256}
+  const row={...proposal(),base:server,target:server,sha256:pin.sha256,releases:[],
+    diff:undefined,remote:{client:server,host:'a'.repeat(40)}}
+  f.set(row)
+  const view=await f.run('version',{kitVersion:'2.0.2'})
+  assert.equal(view.edition.effective,server)
+  assert.equal(view.update.level,'current')
+  assert.equal(view.update.canRequest,false)
+  assert.equal((await f.run('version',{kitVersion:'2.0.1'})).update.level,'unknown')
+  await assert.rejects(f.run('update',{planId:row.planId,mode:'full'}),{code:'STALE'})
+  assert.deepEqual(f.calls,[])
+})

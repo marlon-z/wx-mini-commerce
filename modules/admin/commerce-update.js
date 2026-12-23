@@ -1,4 +1,5 @@
 'use strict'
+const {runtimeEdition}=require('./edition')
 
 const { assessUpdate } = require('./update-policy')
 const {dispatcher}=require('./commerce-dispatch')
@@ -88,7 +89,9 @@ function updateActions(access,services,remote=dispatcher,catalog=checkRelease) {
     if (cancel) Object.assign(result,{canCancel:true,planId})
     const expired=ctx.now-checkedAt>=DAY
     const completed=['ready','deployed'].includes(task?.state)
-    if (client!==current && !(client===target && completed) && !(row.remote&&client===row.remote.client)) {
+    const installed=runtimeEdition(ctx.commerce,client)
+    const effective=installed.state==='active'&&installed.effective===current
+    if (client!==current && !effective && !(client===target && completed) && !(row.remote&&client===row.remote.client)) {
       return {...unknown('本机版本与升级计划不符，请重新核对'),...result}
     }
     if (!(current===target && diff===undefined) &&
@@ -134,10 +137,11 @@ function updateActions(access,services,remote=dispatcher,catalog=checkRelease) {
         ctx.fail('BAD_REQUEST','请重新检查版本')
       }
     }
-    const [prior,row]=await Promise.all([
+    const [snapshot,row]=await Promise.all([
       access.actions['studio.version'].run(ctx,p),
       ctx.commerce ? ctx.read('configs',document) : null
     ])
+    const prior=p.kitVersion?{...snapshot,edition:runtimeEdition(ctx.commerce,p.kitVersion)}:snapshot
     if (!ctx.commerce) return {...prior,update:null}
     const update=evaluate(ctx,row??ctx.commerce.snapshot,p.kitVersion,row==null,p.envVersion)
     if (!remote() && !row?.task && !row?.probe && !matches(ctx,row) &&

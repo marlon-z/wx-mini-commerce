@@ -1,6 +1,8 @@
 'use strict'
 const app=require('./application')
 const {kitVersion}=require('../utils/commerce-sdk/build-info')
+const {resolveEdition}=require('./edition')
+const {offline}=require('../utils/cloud-target').target()
 const shortcutLimit=6
 const {viewResources}=require('./studio/resource-view')
 const {revision}=require('./commerce/changes')
@@ -48,9 +50,9 @@ function view(data) {
 }
 Page(screen({
   title:'管理工作台',permission:'studio.overview',revalidate:true,
-  data:{kitVersion,shortcutLimit,selectedCount:0,periods,period:0,panel:null,extras:[],resources:null,lifetime:null,markers:{},canMonitor:false,readyData:false,options:[],links:[],hidden:false,today:date(Date.now()),fromDay:'',toDay:'',custom:false},
+  data:{edition:null,shortcutLimit,selectedCount:0,periods,period:0,panel:null,extras:[],resources:null,lifetime:null,markers:{},canMonitor:false,readyData:false,options:[],links:[],hidden:false,today:date(Date.now()),fromDay:'',toDay:'',custom:false},
   beforeReveal() {
-    return {editing:false,readyData:false,resources:null,markers:{},panel:null,lifetime:null,figures:null,members:null,extras:[]}
+    return {editing:false,edition:null,readyData:false,resources:null,markers:{},panel:null,lifetime:null,figures:null,members:null,extras:[]}
   },
   ready(first,profile) {
     if(profile)this.registered=(profile.menus||[]).filter(extensionRoute)
@@ -106,13 +108,15 @@ Page(screen({
     this.loadUsage(commit,forced)
     const summaryRevision=revision()
     const changed=summaryRevision!==(this.data.summaryRevision||0)
-    if(changed)commit({readyData:false})
+    commit({edition:null,...(changed?{readyData:false}:{})})
     const params={...period(this.data.period,this.data),refresh:forced}
     if(changed)Object.assign(params,{refresh:true,afterReview:true})
     lifetime.load(this,this.identity,params,commit,()=>{
       if(current())this.discardPrivate('请重新核对管理权限')
     })
-    return api.call('studio.overview',params).then(r=>commit({...view(r),summaryRevision}))
+    return api.call('studio.overview',{...params,kitVersion}).then(r=>commit({
+      ...view(r),summaryRevision,edition:resolveEdition(offline?null:r.edition,kitVersion)
+    }))
   },
   selectPeriod(e) {
     if(this.data.loading || this.data.editing)return

@@ -2,7 +2,7 @@
 // Offline source and route gate. Never infer cloud deployment from local files.
 const fs = require('node:fs')
 const path = require('node:path')
-const {collect,validate} = require('./client-files')
+const {collect,validate,buildInfo,checkBuildInfo} = require('./client-files')
 const contract = require('../contracts/console.json')
 
 function audit(folder) {
@@ -15,6 +15,9 @@ function audit(folder) {
     failures.push(e.message)
     return report
   }
+  try {
+    Object.assign(report,checkBuildInfo(fs.readFileSync(path.join(root,buildInfo),'utf8')))
+  } catch(e) { failures.push(e.message) }
   for(const page of contract.pages) {
     if(!pages.includes(page)) failures.push('未注册页面 '+page)
   }

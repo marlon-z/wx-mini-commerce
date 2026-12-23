@@ -90,6 +90,17 @@ async function main(){
     if(k==='refund')page.action({currentTarget:{dataset:{mode:'submitRefund',idx:0}}})
     await new Promise(resolve=>setTimeout(resolve,50))
     if(page.data.error||page.data.shield||page.data.locked||page.data.loading){console.log(k,'skip',page.data.error||page.data.gateError);continue}
+    // A documentation-only projection for the offline templates. This code
+    // never goes into either app package or any connected environment.
+    if(k==='dashboard'||k==='versions'){
+      const {kitVersion}=require(root+'/utils/commerce-sdk/build-info')
+      const edition=require('../../modules/admin/edition').measure(kitVersion,kitVersion)
+      page.setData({edition})
+      if(k==='versions'){
+        page.setData({catalog:{state:'idle',title:'尚未检查',target:'',reason:'',impact:[]}})
+        page.toggleDetails()
+      }
+    }
     styles.clear()
     styles.add(css(root+'/app.wxss'))
     const markup=draw(tree(route,page.data),JSON.parse(fs.readFileSync(target+'.json')).usingComponents||{})

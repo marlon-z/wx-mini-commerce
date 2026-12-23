@@ -6,17 +6,17 @@ const os=require('node:os')
 const path=require('node:path')
 const {collect,materialize,validate,buildInfo}=require('../tools/client-files')
 
-function assemble(t){
+function assemble(t,kitVersion='1.0.0'){
   const dest=fs.mkdtempSync(path.join(os.tmpdir(),'commerce-ui-'))
   t.after(()=>fs.rmSync(dest,{recursive:true,force:true}))
   materialize(dest,collect({standalone:true}))
-  fs.writeFileSync(path.join(dest,buildInfo),"module.exports={build:'1.0.0',kitVersion:'1.0.0'}")
+  fs.writeFileSync(path.join(dest,buildInfo),'module.exports='+JSON.stringify({build:'1.0.0',kitVersion}))
   validate(dest)
   return dest
 }
 
-function preview(t,{envVersion='develop',live=false,wx={},scene=1001}={}){
-  const dir=assemble(t)
+function preview(t,{envVersion='develop',live=false,wx={},scene=1001,kitVersion}={}){
+  const dir=assemble(t,kitVersion)
   if(live)fs.writeFileSync(path.join(dir,'utils/commerce-target.js'),"module.exports={mode:'live',env:'offline',cloudName:'commerce'}")
   let app,registered
   global.App=a=>{app=a}
@@ -345,7 +345,7 @@ test('the portal does not expose a channel-disabled product',async t=>{
   assert.deepEqual(home.data.cards,[])
 })
 
-test('workbench shows the installed kit, tracks shortcut drafts and cancels without writes',async t=>{
+test('offline workbench shows no effective version, tracks shortcut drafts and cancels without writes',async t=>{
   const saved=new Map(), toasts=[]
   const {dir,load,requests}=preview(t,{wx:{
     getStorageSync:key=>saved.get(key)??'',
@@ -358,8 +358,9 @@ test('workbench shows the installed kit, tracks shortcut drafts and cancels with
   const page=load('admin/index')
   await page.onShow()
   const markup=fs.readFileSync(path.join(dir,'admin/index.wxml'),'utf8')
-  assert.equal(page.data.kitVersion,'1.0.0') // from this fixture, never a release literal
-  assert.match(markup,/商业系统 v\{\{kitVersion\}\}/)
+  assert.ok(!page.data.edition?.effective)
+  assert.match(markup,/搭木 DamuKit.*edition.effective/)
+  assert.doesNotMatch(markup,/kitVersion/)
   assert.match(markup,/已选 \{\{selectedCount\}\}\/\{\{shortcutLimit\}\}/)
   assert.match(markup,/bindtap="cancelLinks">取消/)
   assert.match(markup,/当前环境/)
@@ -401,10 +402,43 @@ test('workbench shows the installed kit, tracks shortcut drafts and cancels with
   page.onUnload()
 })
 
-function versionScreen(t,version) {
+const activeEdition=(server='1.0.0')=>({state:'active',client:'1.0.0',server,effective:server,needsCloud:false,needsClient:false})
+
+test('workbench reuses its authorized summary for the effective edition and clears it on failure and identity changes',async t=>{
+  const calls=[]
+  const profile={actorId:'owner-one',role:'owner',dev:false,permissions:['studio.overview']}
+  let result={edition:activeEdition('1.0.1')}
+  const {load}=preview(t,{live:true,wx:{
+    cloud:{init(){},async callFunction({data:{action,payload}}){
+      calls.push({action,payload})
+      if(!result)throw Error('offline')
+      return {result:{ok:true,profile:{...profile},data:action==='studio.overview'?result:{}}}
+    }}
+  }})
+  const home=load('admin/index')
+  await home.onShow()
+  assert.deepEqual(calls.map(c=>c.action),['profile','studio.overview'])
+  assert.equal(calls[1].payload.kitVersion,'1.0.0')
+  assert.equal(home.data.edition.effective,'1.0.1')
+  result=null
+  await home.retry()
+  assert.ok(home.data.error)
+  assert.ok(!home.data.edition?.effective)
+  result={edition:activeEdition()}
+  await home.retry()
+  assert.equal(home.data.edition.effective,'1.0.0')
+  home.onHide()
+  profile.actorId='owner-two'
+  result={}
+  await home.onShow()
+  assert.equal(home.data.edition.state,'unknown')
+  assert.ok(!home.data.edition.effective)
+})
+
+function versionScreen(t,version,kitVersion) {
   const calls=[]
   const profile={actorId:'local-owner',role:'owner',dev:false,permissions:['studio.version','studio.update','studio.check']}
-  const {load}=preview(t,{live:true,wx:{
+  const {load}=preview(t,{live:true,kitVersion,wx:{
     stopPullDownRefresh(){},
     cloud:{init(){},async callFunction({data:{action,payload}}){
       calls.push({action,payload})
@@ -420,6 +454,7 @@ test('only an explicit version button reads the release catalog and never reques
   let result={state:'current',target:'1.0.0',checkedAt:now}
   const {page,calls,profile}=versionScreen(t,payload=>({
     update:{level:'unknown',reasons:['请先同步商业系统版本记录']},
+    edition:activeEdition(payload.checkRelease?result.server:undefined),
     catalog:{current:payload.kitVersion,server:'1.0.0',...(payload.checkRelease?result:{state:'idle'})}
   }))
   profile.permissions=['studio.version']
@@ -442,7 +477,9 @@ test('only an explicit version button reads the release catalog and never reques
   assert.ok(calls.every(c=>['studio.version','profile'].includes(c.action)))
   result={state:'current',target:'1.1.0',server:'1.1.0',checkedAt:now}
   await page.checkUpdate()
-  assert.equal(page.data.catalog.title,'无需更新')
+  assert.equal(page.data.catalog.title,'已是最新版本')
+  assert.equal(page.data.edition.effective,'1.1.0')
+  assert.equal(page.data.edition.client,'1.0.0')
   result={state:'available',target:'1.0.0',server:'0.9.0',cloud:true,client:false,review:false,checkedAt:now}
   await page.checkUpdate()
   assert.equal(page.data.catalog.title,'云端待更新')
@@ -457,6 +494,66 @@ test('only an explicit version button reads the release catalog and never reques
   page.onHide()
   await page.checkUpdate()
   assert.equal(calls.length,count)
+})
+
+test('version details distinguish installed client, effective cloud patch and latest release without guessing',async t=>{
+  const now=Date.now()
+  let result={edition:activeEdition('1.0.1'),catalog:{state:'idle',current:'1.0.0',server:'1.0.1'}}
+  const {page}=versionScreen(t,()=>result)
+  await page.onShow()
+  assert.equal(page.data.edition.effective,'1.0.1')
+  assert.equal(page.data.edition.client,'1.0.0')
+  assert.equal(page.data.catalog.target,'')
+  assert.equal(page.data.detailsOpen,false)
+  page.toggleDetails()
+  assert.equal(page.data.detailsOpen,true)
+  page.toggleGuide()
+  page.selectGuide({currentTarget:{dataset:{id:'upgrade'}}})
+  assert.match(page.data.aiText,/SKILL.md.*docs\/upgrade.md.*升级到最新兼容正式版/)
+  assert.ok(fs.readFileSync(path.join(__dirname,'../README.md'),'utf8').includes(page.data.aiText))
+  const markup=fs.readFileSync(path.join(__dirname,'../ui/shared/admin/studio/version.wxml'),'utf8')
+  assert.match(markup,/edition.effective/)
+  assert.match(markup,/bindtap="toggleDetails"/)
+  assert.match(markup,/edition.client/)
+  assert.match(markup,/edition.server/)
+  assert.doesNotMatch(markup,/正式发布前需通过微信审核|内置商业系统/)
+  result={edition:{...activeEdition('1.0.2'),state:'pending',effective:'',needsClient:true},
+    catalog:{state:'available',target:'1.0.2',current:'1.0.0',server:'1.0.2',checkedAt:now,cloud:false,client:true,review:true}}
+  await page.checkUpdate()
+  assert.equal(page.data.edition.state,'pending')
+  assert.deepEqual(page.data.catalog.impact.map(x=>x.value),['无需','需要','需要'])
+  result.catalog.state='current'
+  await page.checkUpdate()
+  assert.equal(page.data.catalog.state,'unverified')
+  result={catalog:{state:'current',current:'1.0.0',server:'1.0.0',target:'1.0.0',checkedAt:now}}
+  await page.checkUpdate()
+  assert.equal(page.data.catalog.state,'unverified')
+  assert.equal(page.data.edition.state,'unknown')
+  page.onHide()
+  page.toggleDetails()
+  await page.onShow()
+  assert.equal(page.data.detailsOpen,false)
+})
+
+test('2.0.2 client with 2.0.4 service keeps the 2.0.3 cloud patch and reports the pending client separately',async t=>{
+  const {runtimeEdition}=require('../modules/admin/edition')
+  const pin={version:'2.0.4',sha256:'a'.repeat(64)}
+  const {page}=versionScreen(t,({kitVersion,checkRelease})=>({
+    edition:runtimeEdition(pin,kitVersion),
+    catalog:checkRelease?{state:'available',server:pin.version,current:kitVersion,target:'2.0.4',
+      cloud:false,client:true,review:true,checkedAt:Date.now()}:null
+  }),'2.0.2')
+  await page.onShow()
+  assert.equal(page.data.build,'1.0.0')
+  assert.equal(page.data.edition.effective,'2.0.3')
+  assert.equal(page.data.edition.needsClient,true)
+  assert.equal(page.data.catalog.target,'')
+  await page.checkUpdate()
+  assert.equal(page.data.catalog.target,'2.0.4')
+  assert.equal(page.data.edition.effective,'2.0.3')
+  assert.equal(page.data.edition.client,'2.0.2')
+  assert.equal(page.data.edition.server,'2.0.4')
+  assert.deepEqual(page.data.catalog.impact.map(x=>x.value),['无需','需要','需要'])
 })
 
 test('old management services cannot confirm the latest release, and late results stay hidden',async t=>{

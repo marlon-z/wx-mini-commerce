@@ -1,3 +1,11 @@
+# [2.0.4 正式版](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.4)
+
+- 工作台按当前客户端和已核实的云端部署显示搭木生效情况。「版本记录」分开列出客户端和云端版本。负责人主动检查时才查询最新发行。
+- 新预览和新构建从实际搭木依赖生成内置版本，装配校验会检查版本是否一致。历史客户端保留原记录。
+- [升级指南](docs/upgrade.md)与 [AI 操作说明](SKILL.md)补充重复升级时的核验步骤。兼容的纯云端修复无需重新提交客户端。
+
+本次更新涉及管理服务和客户端。可以先部署服务，原客户端继续使用。新版界面可随下一次小程序更新提审，审核通过并发布后对用户生效。无需迁库，不改交易规则、支付通知或对账任务。
+
 # [2.0.3 正式版](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.3)
 
 - 管理服务优先读取[公开版本清单](https://marlon-z.github.io/wx-mini-commerce/latest.json)，读取或校验失败时改查 GitHub REST API。小程序无需为[检查更新](docs/remote-update.md)配置令牌或工作流。

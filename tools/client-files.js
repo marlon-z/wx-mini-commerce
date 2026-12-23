@@ -6,6 +6,34 @@ const path=require('node:path')
 const vm=require('node:vm')
 const root=path.resolve(__dirname,'..')
 const buildInfo='utils/commerce-sdk/build-info.js'
+const APP_BUILD=/^\d+\.\d+\.\d+$/
+const KIT_VERSION=/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/
+
+// An upgrader may switch the dependency within one process. Avoid Node's JSON module cache.
+function installedVersion(){
+  const {version}=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'))
+  assert.match(version,KIT_VERSION)
+  return version
+}
+
+// A freshly assembled client always includes this kit. The host owns only its app build.
+function buildInfoSource(build){
+  assert.match(build,APP_BUILD,'请传入小程序构建号，例如 1.0.0')
+  return 'module.exports = '+JSON.stringify({build,kitVersion:installedVersion()})+'\n'
+}
+// Only the new-build gate calls this. Never load a host file as a Node module.
+function checkBuildInfo(source){
+  const match=source.trim().match(/^(?:['"]use strict['"](?:\s*;)?\s*)?module\.exports\s*=\s*(\{[\s\S]*\})\s*;?$/)
+  const invalid=buildInfo+' 格式错误，请用 buildInfoSource(小程序构建号) 生成'
+  let info
+  try { info=JSON.parse(match?.[1]) } catch { throw Error(invalid) }
+  assert.match(info.build,APP_BUILD,invalid)
+  assert.match(info.kitVersion,KIT_VERSION,invalid)
+  const kitVersion=installedVersion()
+  if(info.kitVersion!==kitVersion)throw Error(buildInfo+' 内置版本 '+info.kitVersion+' 与本次搭木源码 '+kitVersion+' 不符，请重新装配客户端')
+  return {build:info.build,kitVersion}
+}
+
 const allowed=/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.(?:js|json|wxss|wxml|wxs|png|jpg|svg)$/
 function collect({standalone=false}={}){
   require('../ui/theme').check()
@@ -88,4 +116,4 @@ function validate(folder){
   }
   return pages
 }
-module.exports={collect,materialize,validate,buildInfo}
+module.exports={collect,materialize,validate,buildInfo,buildInfoSource,checkBuildInfo}

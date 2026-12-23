@@ -2,7 +2,7 @@
 const {stamp}=require('./page')
 const {serviceVersions}=require('../service-versions')
 const titles={
-  unknown:'版本待核实',current:'已是最新同步版本',direct:'可直接升级',
+  unknown:'版本待核实',current:'已与升级计划一致',direct:'可直接升级',
   review:'需提交微信审核',blocked:'需专项处理'
 }
 const tasks={
@@ -22,7 +22,7 @@ const impact=source=>[
 
 // The release catalog informs the owner. Only a separate verified plan may
 // authorize a deployment. Older servers ignore the optional check flag.
-function presentCatalog(row,kitVersion,requested,offline) {
+function presentCatalog(row,kitVersion,requested,offline,edition) {
   const current=version(kitVersion)
   const titles={idle:'尚未检查',current:'已是最新版本',available:'有新版本',unverified:'版本待核实',error:'检查未完成'}
   const source=row || {}
@@ -30,18 +30,19 @@ function presentCatalog(row,kitVersion,requested,offline) {
   const target=version(source.target)
   let state=known(titles,source.state)?source.state:'unverified'
   let reason=typeof source.reason==='string'?source.reason:''
-  if(!row) {
+  if(!row||offline) {
     state=requested?'error':'idle'
     reason=offline?'离线预览，连接管理服务后可检查更新':requested?'请先更新管理云函数':''
   } else if((state==='current'||state==='available')&&
-      (!checked||!target||!current||source.current!==current)) {
+      (!checked||!target||!current||source.current!==current||
+       (edition.server && version(source.server)!==edition.server) ||
+       (state==='current' && (edition.state!=='active'||edition.effective!==target)))) {
     state='unverified'
     reason='请重新检查版本'
   }
-  const title=state==='current'&&target!==current?'无需更新':
-    state==='available'&&source.cloud===true&&source.client===false?'云端待更新':titles[state]
-  return {state,title,current,target,checked,reason,
-    server:version(source.server),impact:state==='available'?impact(source):[]}
+  const title=state==='available'&&source.cloud===true&&source.client===false?'云端待更新':titles[state]
+  return {state,title,current,target:['current','available'].includes(state)?target:'',checked,reason,
+    impact:state==='available'?impact(source):[]}
 }
 
 function taskView(task) {

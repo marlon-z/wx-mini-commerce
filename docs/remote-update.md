@@ -1,6 +1,20 @@
 # 负责人手机检查与手动升级
 
-只在服务端注册。以 `updateActions(access,services)` 覆盖同一 `createAccess` 实例的 `studio.version`。网关的 `extend` 必须注入当前管理函数所带的 `commerce.version`、`commerce.sha256`。权限源是本次可信应用身份、负责人、写开关和网关事务，不采信客户端自报身份。
+只在服务端注册。以 `updateActions(access,services)` 覆盖同一 `createAccess` 实例的 `studio.version`。网关的 `extend` 必须注入实际部署的搭木版本 `commerce.version` 和对应源码摘要 `commerce.sha256`。权限源是本次可信应用身份、负责人、写开关和网关事务，不采信客户端自报身份。
+
+## 当前生效版本
+
+2.0.4 起，工作台请求 `studio.overview`，版本页请求 `studio.version`，两者均传入本次小程序包的 `kitVersion`。服务按内置的逐版变更记录和云端证据，判断当前组合已完整满足哪一版的要求。每次请求分别计算，不能沿用其他客户端的结果。前端展示返回的 `edition`。当新客户端遇到支持此协议的旧服务时，按[随包兼容声明](decisions/2026-12-23-effective-version.md)核实纯客户端补丁。客户端版本不用于鉴权。
+
+| 客户端内置 | 已核实的云端 | 2.0.4 服务按规则计算的结果 |
+| --- | --- | --- |
+| 2.0.2 | 2.0.3 | 2.0.3 已生效，该版只改云端 |
+| 2.0.2 | 2.0.4 | 满足 2.0.3，2.0.4 还需更新客户端 |
+| 2.0.4 | 2.0.4 | 2.0.4 已生效 |
+
+以上是组合判断示例。旧客户端仍按原界面显示，旧服务可能没有 `edition`。缺少证据时保留待核实状态，不根据 GitHub 最新发行或某一端较高的版本推断生效。微信已发布版本单独核实。
+
+分服务应用须按实际变更逐一回读各服务。只有全部受影响的部署完成并通过核验，管理入口才能登记新的云端搭木版本。中途失败时保留上一次完整记录，另列未完成的服务，不用本次依赖锁替代部署结果。
 
 ## 只检查版本
 
@@ -9,7 +23,7 @@
 ### 公开仓库的默认设置
 
 1. 让提供 `studio.version` 的管理服务可通过 HTTPS 访问 `marlon-z.github.io` 与 `api.github.com`。2.0.3 起优先匿名读取[版本清单](https://marlon-z.github.io/wx-mini-commerce/latest.json)。网络失败、内容异常、缺少所需版本或部署摘要不符时，自动改查 GitHub 的[正式发行记录](https://docs.github.com/en/rest/releases/releases#list-releases)和[发行声明](https://docs.github.com/en/rest/repos/contents#get-repository-content)。
-2. 负责人点击「检查更新」，核对当前客户端、实际部署和最新正式版。检查不会启动部署，无需手工写入 `commerce_update`。默认不设置 `COMMERCE_RELEASE_TOKEN`。已有的只读令牌仅供备用 API 使用，不会传到 Pages。
+2. 仅在负责人主动点击「检查更新」时才请求公开发行信息，核对当前客户端、实际部署和最新正式版。检查不会启动部署，无需手工写入 `commerce_update`。默认不设置 `COMMERCE_RELEASE_TOKEN`。已有的只读令牌仅供备用 API 使用，不会传到 Pages。
 3. 两个来源都不可用时，稍后重试并核实服务端网络。若提示商业库授权不可用，检查备用 API 已配置的令牌。版本链缺失时核对 GitHub Releases。远程部署仍需要各项目自行授权。
 
 2.0.2 继续通过 REST API 检查。切换到新路径需要更新管理服务及对应部署摘要，原版客户端可继续使用。未升级的应用不会随商业库发行自动改变。

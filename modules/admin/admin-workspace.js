@@ -1,4 +1,5 @@
 'use strict'
+const {runtimeEdition}=require('./edition')
 
 // The split deployment and the all-in-one deployment both expose this same
 // in-process interface. No function-to-function RPC or extra profile lookup.
@@ -20,7 +21,7 @@ function workspaceSource({trade,members}) {
   return {search,summary:(ctx,p)=>reports.summary(ctx,p,members?.totals)}
 }
 
-const reservedFields=new Set(['from','to','asOf','failed','partial','unknownCount','money','members','pending'])
+const reservedFields=new Set(['from','to','asOf','failed','partial','unknownCount','money','members','pending','edition'])
 const readers=['owner','operator','viewer']
 const finance=['gross','refunds','net','payers']
 const priorities=['payment','review','refund','ack','mismatch']
@@ -133,7 +134,12 @@ function workspaceActions({core,access,hasMembers=true,permanent=true,extension}
     return {items,truncated:false}
   }
   return {
-    'studio.overview':{roles:['owner','operator','finance','support','viewer'],run:overview},
+    'studio.overview':{roles:['owner','operator','finance','support','viewer'],async run(ctx,p){
+      const summary=await overview(ctx,p)
+      // The same actor may use several installed clients in this cache window.
+      if(!p?.kitVersion)return summary
+      return {...summary,edition:runtimeEdition(ctx.commerce,p.kitVersion)}
+    }},
     'studio.search':{roles:searchRoles,run:search}
   }
 }

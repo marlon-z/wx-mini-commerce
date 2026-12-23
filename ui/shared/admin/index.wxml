@@ -131,6 +131,10 @@
     </view>
     <view class="adm-row adm-meta"><text>{{roleText}} · 北京时间</text><button size="mini" class="adm-link" bindtap="retry" disabled="{{loading || editing}}">刷新</button></view>
   </block>
-  <view wx:if="{{kitVersion}}" class="kit-version adm-meta adm-digits">商业系统 v{{kitVersion}}</view>
+  <view wx:if="{{edition}}" class="kit-version adm-meta adm-digits">
+    <text>搭木 DamuKit{{edition.effective ? ' v' + edition.effective : ''}}</text>
+    <text wx:if="{{edition.state === 'pending'}}" class="st-alert"> · {{edition.needsClient ? '客户端待更新' : '云端待更新'}}</text>
+    <text wx:elif="{{!edition.effective}}"> · 版本待核实</text>
+  </view>
 </view>
 <admin-nav wx:if="{{!locked}}" active="home" markers="{{markers}}"/>

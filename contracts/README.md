@@ -46,3 +46,13 @@
 | error | 本次未能取得有效结果，查看 `reason` |
 
 `catalog` 不包含任务、授权或升级编号。旧服务没有该字段时，客户端提示更新管理服务。已有的 `update` 升级计划、`studio.check` 工作流及 `studio.update` 权限保持原样。详见[接入与验收](../docs/remote-update.md)。
+
+## 当前生效版本
+
+2.0.4 在 `admin.v1` 的 `studio.overview` 和 `studio.version` 增加可选响应 `edition`。请求可传当前包内置的 `kitVersion`。无该字段的旧请求保持原响应。工作台的宿主扩展保留字段名 `edition`。客户端不能指定云端版本、生效版本或部署权限。
+
+```json
+{"edition":{"state":"pending","effective":"2.0.3","client":"2.0.2","server":"2.0.4","needsClient":true,"needsCloud":false}}
+```
+
+`active` 表示当前组合满足相应版本，`pending` 显示已满足的版本与缺失端，`unknown` 时生效版本为空。旧服务无该字段时显示待核实。最新正式版只取自独立核实的发行信息。详见[判断与维护](../docs/decisions/2026-12-23-effective-version.md)。

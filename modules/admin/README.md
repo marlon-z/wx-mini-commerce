@@ -105,3 +105,7 @@ const result = assessUpdate({
 `orders.submitRefund` 仅在启用财务与核验模块时注册。沿用负责人可写鉴权与审计，正式环境二次确认后按商户支付尝试互斥。旧登记仅可核对和关闭。数据边界、操作和恢复见[退款决策](../../docs/decisions/2026-12-21-owner-refunds.md)。
 
 `orders.list` 与 `orders.detail` 通过[退款进度](../../core/refund-progress.js)读取原支付对应的有效申请。普通列表、精确搜索和筛选先计算进度，再筛选状态。适用状态为 queued、processing 和 uncertain。已入账的同一笔回执优先，失败、已完成和历史登记不算在途。列表不返回任务编号。只读状态不参与净额、权益或异常判定。
+
+## 运行版本
+
+[edition.js](edition.js) 按兼容系列内的发布顺序计算生效版本。工作台每次完成权限检查并取得汇总后再附加结果，版本页使用相同规则。依赖锁、GitHub 发行、已发布客户端和每个服务的实际部署证据分别核对。发布补丁时按[维护清单](../../docs/decisions/2026-12-23-effective-version.md)选择需要更新的声明，保持纯云端升级独立。

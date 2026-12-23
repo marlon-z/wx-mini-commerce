@@ -8,7 +8,7 @@ DamuKit is an open-source WeChat Mini Program commerce kit for virtual payments,
 
 [**让 AI 接入**](#让-ai-接入) · [本地预览](#先看效果) · [功能](#功能清单) · [升级](#扩展与升级) · [FAQ](#常见问题) · [文档](#开发文档)
 
-[正式版 v2.0.3](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.3) · [MIT 许可证](LICENSE.md) · [更新记录](CHANGELOG.md)
+[正式版 v2.0.4](https://github.com/marlon-z/wx-mini-commerce/releases/tag/v2.0.4) · [MIT 许可证](LICENSE.md) · [更新记录](CHANGELOG.md)
 
 ## 界面预览
 
@@ -67,8 +67,10 @@ DamuKit is an open-source WeChat Mini Program commerce kit for virtual payments,
 ### 2. 升级已有项目
 
 ```text
-阅读 https://github.com/marlon-z/wx-mini-commerce 的 SKILL.md 和 docs/upgrade.md，将当前小程序的商业系统升级到最新兼容正式版，测试「检查更新」及原有功能后给我验收。
+阅读 https://github.com/marlon-z/wx-mini-commerce 主分支最新的 SKILL.md 和 docs/upgrade.md，将当前小程序的搭木升级到最新兼容正式版，按实际部署和客户端构建补齐遗漏，测试「检查更新」及原有功能后给我验收。
 ```
+
+兼容的云端修复可以独立部署。涉及页面或客户端代码时，AI 应准备新版预览，并说明哪些改动要等微信审核通过并发布后才对用户生效。
 
 ### 3. 扩展专属功能
 
@@ -107,7 +109,7 @@ DamuKit is an open-source WeChat Mini Program commerce kit for virtual payments,
 准备好 **Node.js 22** 和**微信开发者工具**。在本地执行下面的命令即可生成独立的游客预览工程。输出目录需要是新目录。
 
 ```sh
-git clone --branch v2.0.3 --single-branch https://github.com/marlon-z/wx-mini-commerce.git
+git clone --branch v2.0.4 --single-branch https://github.com/marlon-z/wx-mini-commerce.git
 cd wx-mini-commerce
 node tools/assemble.js ../commerce-preview
 node tools/verify-console.js ../commerce-preview/miniprogram
@@ -174,9 +176,21 @@ node tools/verify-console.js ../commerce-preview/miniprogram
 
 ### 怎么检查新版本？升级后要重新提审吗？
 
-负责人进入「管理工作台 → 更多 → 版本记录 → 检查更新」。默认可以匿名读取[公开版本清单](https://marlon-z.github.io/wx-mini-commerce/latest.json)，失败时改查 GitHub API。手机发起部署需要另行[配置工作流和授权](docs/remote-update.md)。
+负责人进入「管理工作台 → 更多 → 版本记录」，点击「检查更新」。默认由管理服务匿名读取[公开版本清单](https://marlon-z.github.io/wx-mini-commerce/latest.json)，失败时改查 GitHub API。查看工作台不会触发外部检查。手机发起部署需要另行[配置工作流和授权](docs/remote-update.md)。
 
-只更新兼容的云函数时可以沿用旧客户端。涉及小程序页面、管理分包或客户端 SDK 的变更，需要提交微信审核并发布。例如从 2.0.2 升到 2.0.3 只需同步依赖记录并更新管理服务，手机上仍可能显示内置版本 2.0.2。从 2.0.0 或 2.0.1 跨版升级还要包含 2.0.2 的客户端改动。[查看逐版说明](docs/upgrade.md)
+| 本次改了什么 | 如何生效 | 微信提审 |
+| --- | --- | --- |
+| 应用已有的云端配置 | 核对配置与实际行为 | 无需重新提交客户端 |
+| 兼容旧客户端的云端修复 | 部署受影响的服务并验证 | 无需重新提交客户端 |
+| 页面、管理分包或客户端 SDK | 构建新包，验收后提审并发布 | 需要，可随下一次小程序更新提交 |
+
+**升级到 2.0.4** 时，先更新管理服务，原客户端可以继续使用。要看到新的版本展示，需将 2.0.4 客户端随小程序提审并发布一次。以后遇到兼容的纯云端修复，就能直接看到生效版本，无需为改版本号单独提审。[查看升级步骤](docs/upgrade.md)
+
+### 为什么客户端和云端的版本号不同？
+
+例如从 2.0.2 升到 2.0.3 只改了管理服务，手机里原有的包仍内置 2.0.2。此后用 2.0.3 源码重新生成的预览应显示内置 2.0.3，线上旧包仍为 2.0.2。
+
+从 2.0.4 起，工作台根据当前客户端和已核实的云端部署显示生效情况。需要补齐某一端时，到「版本记录」分别查看。发布了新版搭木、更新了项目依赖或生成了预览，都不能证明线上用户已用上新版。
 
 ## 接入与验收
 
@@ -203,7 +217,7 @@ node tools/verify-console.js ../commerce-preview/miniprogram
 | 功能 | 接入状态 | 验证结果或原因 | 下一步 |
 | --- | --- | --- | --- |
 | 全额退款 | 已接入 | 管理后台订单详情可发起退款。模拟重复通知只入账一次，真机待验收 | 负责人实测退款并核对权益和净额 |
-| 检查更新 | 已接入 | 负责人核对了当前内置版本和 GitHub 最新正式版 | 在目标环境验证网络异常时的提示 |
+| 检查更新 | 已接入 | 负责人核对了内置版本、云端部署和 GitHub 最新正式版 | 在目标环境验证网络异常时的提示 |
 | 手机升级 | 未接入 | 工作流尚未获得部署授权 | 配置权限后验证升级和回退 |
 | 会员续费 | 不适用 | 本项目按单项买断，没有会员期限 | 验证单项授权和撤销 |
 
@@ -246,7 +260,8 @@ node tools/verify-console.js ../commerce-preview/miniprogram
 <summary><strong>复制给 AI · 检查是否可以升级</strong></summary>
 
 ```text
-请核对当前项目锁定的商业库提交和最新兼容稳定版，逐版检查 release.json、接口契约和实际构建差异。
+阅读 https://github.com/marlon-z/wx-mini-commerce 主分支最新的 SKILL.md 和 docs/upgrade.md。
+核对当前项目依赖、云端部署、已发布客户端和最新兼容正式版，逐版检查 release.json、接口契约和实际构建差异。
 列出受影响的云函数、客户端、专属活动、历史数据及回退方法。明确能否只升级云端、是否需要微信提审。
 这次只给检查报告，不切换版本、不部署、不发布。
 ```
@@ -300,7 +315,7 @@ node tools/release.js pack dist
 
 ### 发布声明
 
-同步更新 [package.json](package.json)、[release.json](release.json) 和 [CHANGELOG.md](CHANGELOG.md)。发行声明字段必须完整，版本使用三段数字。
+同步更新 [package.json](package.json)、[release.json](release.json) 和 [CHANGELOG.md](CHANGELOG.md)。按[版本维护清单](docs/decisions/2026-12-23-effective-version.md)更新实际改动一端的兼容声明，验证前一个正式版与新版本的组合。发行声明字段必须完整，版本使用三段数字。
 
 | 字段 | 维护要求 |
 | --- | --- |
